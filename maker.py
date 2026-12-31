@@ -1,6 +1,6 @@
-import functools, random
+import functools
 from tiny import DATA, tokens, grams, features, gzip, json, np, Path
-from cabinet import cabinet, ball, tube, body, document, compile_glb, block
+from khr3 import compile_glb
 from collections import Counter
 
 palette=dict(blue='#2664fb',red='#fa2637',orange='#ff811b',yellow='#ffbd18',pink='#ff69aa',green='#29ae75',purple='#894bef',white='#fff9ee',black='#252533',teal='#19b0ad')
@@ -33,15 +33,7 @@ def make(prompt):
     words=tokens(prompt)
     color=next((palette[w] for w in words if w in palette),None)
     q=[w for w in words if w not in palette and w not in ignore]
-    if q in (['cabinet'],['cupboard'],['wardrobe']):
-        return cabinet(color or '#ffad32')
-    if len(q)==1 and q[0] in ('ball','sphere','balloon','baln','baloon','ballon'):
-        c=color or palette['red']
-        if q[0] in ('ball','sphere'):
-            return document('Ball',body('Ball',ball(c,(0,1,0),1),motion='dynamic'))
-        return document('Balloon',body('Balloon',ball(c,(0,2.3,0),.86),
-            tube(c,(0,1.4,0),.095,.15,.032),tube('#987975',(0,.665,0),.009,1.33),motion='dynamic'))
-    path=random.choice(library())[0] if prompt=='surprise' else search(q)
+    path=search(q)
     doc=load_doc(path)
     if color:
         parts=[s for b in doc['bodies'] for s in b['solids'] if s.get('color')]
@@ -51,8 +43,6 @@ def make(prompt):
             return max(rgb)-min(rgb)>48
         if colors:
             paint={max(colors,key=lambda c:(vivid(c),colors[c]))}
-            if 'veh_pickup' in path:
-                paint={'#17a398','#1d63b8','#2a9d5c','#d62828','#f26419','#f7b801'}
             for s in parts:
                 if s['color'] in paint:s['color']=color
     return doc

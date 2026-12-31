@@ -7,9 +7,9 @@ def add(s,kind='code'):
     if kind=='code':cell.update(outputs=[],execution_count=None)
     cells.append(cell)
 add("""# Jamit · Tiny CAD retrieval
-Attach **khr3-documents.jsonl.gz** as private Kaggle input and enable internet for the package install. CPU is enough. The six coefficients learn how to rank existing CAD by name. Synthetic typo tests use disjoint asset IDs. Colors and basic shapes are handled by Python. No assets are uploaded by this notebook.""",'markdown')
+Attach **khr3-documents.jsonl.gz** as private Kaggle input and enable internet for the package install. CPU is enough. The six coefficients learn how to rank existing CAD by name. Synthetic typo tests use disjoint asset IDs. Colors are handled by Python. No assets are uploaded by this notebook.""",'markdown')
 add('%pip install -q "khr3[node]==0.43.0" numpy')
-for file in ['tiny.py','cabinet.py','maker.py']:
+for file in ['tiny.py','maker.py']:
     add('%%writefile '+file+'\n'+Path(file).read_text())
 add("""from pathlib import Path
 import tiny, maker
@@ -20,7 +20,7 @@ maker.DATA = paths[0]
 assert maker.DATA.exists(), 'Attach the converted CubicWave archive as input'
 weights = tiny.train(maker.DATA)
 print(weights)""")
-add("""prompt = 'make a blue pickup truck'  # Try 'cabinet' or 'makke me red baln'
+add("""prompt = input('Asset name: ')
 doc = maker.make(prompt)
 data = maker.compile_glb(doc)
 out = Path('jamit.glb')

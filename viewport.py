@@ -1,7 +1,6 @@
 """Native OpenGL viewport for the Qt desktop application."""
 from dataclasses import dataclass, field
 import math
-import time
 
 import moderngl
 import numpy as np
@@ -14,64 +13,62 @@ from desktop_scene import Scene
 @dataclass
 class Creation:
     scene: Scene
-    added: float = field(default_factory=time.monotonic)
     buffers: list = field(default_factory=list)
 
-    def placement(self, height, piling):
+    def placement(self):
         size = self.scene.high - self.scene.low
-        scale = (1.7 if piling else 3.6) / max(float(size.max()), 1e-6)
+        scale = 3.6 / max(float(size.max()), 1e-6)
         center = (self.scene.low + self.scene.high) * .5
         center[1] = self.scene.low[1]
         transform = np.eye(4) * scale
         transform[3, 3] = 1
         transform[:3, 3] = -center * scale
-        elapsed = min(1, (time.monotonic() - self.added) / .6)
-        transform[1, 3] += height + (1 - elapsed**2) * .9
-        return transform, height + size[1] * scale
+        return transform, size[1] * scale
 
 
 class Viewport(QOpenGLWidget):
     def __init__(self):
         super().__init__()
         self.setMinimumSize(480, 360)
-        self.creations = []
+        self.creation = None
         self.retired = []
-        self.piling = False
         self.drag = None
         self.reset()
         self.timer = QTimer(self, interval=16)
         self.timer.timeout.connect(self.animate)
-        self.timer.start()
 
     def reset(self):
         self.yaw, self.pitch, self.zoom = -.52, .34, 1.
         self.update()
 
-    def set_pile(self, enabled):
-        self.piling = enabled
-        if not enabled:
-            self.retired.extend(self.creations[:-1])
-            self.creations = self.creations[-1:]
-        self.update()
-
     def add(self, scene):
-        if not self.piling:
-            self.retired.extend(self.creations)
-            self.creations.clear()
-        self.creations.append(Creation(scene))
+        if self.creation:
+            self.retired.append(self.creation)
+        self.creation = Creation(scene)
+        self.timer.stop()
         self.update()
 
     def toggle_joints(self):
-        joints = [joint for item in self.creations for joint in item.scene.joints.values()]
-        opened = not any(joint.active for joint in joints)
-        for joint in joints:
-            joint.active = opened
+        if self.creation:
+            joints = self.creation.scene.joints.values()
+            opened = not any(joint.active for joint in joints)
+            for joint in joints:
+                joint.active = opened
+            self.timer.start()
 
     def animate(self):
-        for item in self.creations:
-            for joint in item.scene.joints.values():
+        moving = False
+        if self.creation:
+            for joint in self.creation.scene.joints.values():
                 target = joint.opened if joint.active else joint.closed
-                joint.value += (target - joint.value) * .18
+                delta = target - joint.value
+                if abs(delta) > 1e-5:
+                    joint.value += delta * .18
+                    moving = True
+                else:
+                    joint.value = target
+        if not moving:
+            self.timer.stop()
         self.update()
 
     def initializeGL(self):
@@ -99,18 +96,6 @@ class Viewport(QOpenGLWidget):
         self.ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND)
         self.floor = self.upload([(-12, -.004, -12), (12, -.004, -12), (12, -.004, 12),
                                   (-12, -.004, -12), (12, -.004, 12), (-12, -.004, 12)])
-        self.rings = []
-        angles = np.linspace(0, math.tau, 97)
-        for i in range(14):
-            inner, outer = i * .10, (i + 1) * .10
-            vertices = []
-            for a, b in zip(angles[:-1], angles[1:]):
-                def point(radius, angle):
-                    return radius * math.cos(angle), 0., radius * math.sin(angle)
-                p, q, r, s = point(inner, a), point(outer, a), point(outer, b), point(inner, b)
-                vertices.extend((p, q, r, p, r, s))
-            self.rings.append(self.upload(vertices))
-
     def upload(self, points):
         vertices = np.column_stack((points, np.tile((0, 1, 0), (len(points), 1))))
         return self.buffer(vertices.astype('f4'))
@@ -120,9 +105,7 @@ class Viewport(QOpenGLWidget):
         return buffer, self.ctx.vertex_array(self.program, [(buffer, '3f 3f', 'position', 'normal')])
 
     def view_projection(self):
-        height = 0.
-        for item in self.creations:
-            _, height = item.placement(height, self.piling)
+        height = self.creation.placement()[1] if self.creation else 0.
         direction = np.array([math.sin(self.yaw) * math.cos(self.pitch), math.sin(self.pitch),
                               math.cos(self.yaw) * math.cos(self.pitch)])
         right = np.cross([0, 1, 0], direction)
@@ -144,24 +127,19 @@ class Viewport(QOpenGLWidget):
         # Qt renders into its own framebuffer, which can change on resize.
         target = self.ctx.detect_framebuffer(self.defaultFramebufferObject())
         target.use()
-        target.clear(.91, .90, .95, 1.)
+        target.clear(.20, .22, .25, 1.)
         self.program['view_projection'].write(self.view_projection().T.astype('f4').tobytes())
-        self.draw(self.floor, np.eye(4), (.77, .73, .85, 1.))
-        now = time.monotonic()
-        for index, ring in enumerate(self.rings):
-            glow = .5 + .5 * math.sin(index * 1.6 - now * 5)
-            self.draw(ring, np.eye(4), (.10 + .25 * glow, .02 + .08 * glow, .36 + .36 * glow, 1.))
+        self.draw(self.floor, np.eye(4), (.047, .056, .070, 1.))
         for item in self.retired:
             for buffer, vao in item.buffers:
                 vao.release()
                 buffer.release()
         self.retired.clear()
-        height = 0.
         transparent = []
-        for item in self.creations:
+        if (item := self.creation) is not None:
             if not item.buffers:
                 item.buffers = [self.buffer(mesh.vertices) for mesh in item.scene.meshes]
-            placement, height = item.placement(height, self.piling)
+            placement, _ = item.placement()
             transforms = item.scene.transforms()
             for mesh, drawable in zip(item.scene.meshes, item.buffers):
                 args = drawable, placement @ transforms[mesh.body], mesh.color
@@ -200,9 +178,9 @@ class Viewport(QOpenGLWidget):
         x, y = 2 * point.x() / self.width() - 1, 1 - 2 * point.y() / self.height()
         inverse = np.linalg.inv(self.view_projection())
         start, end = (inverse @ [x, y, z, 1] for z in (-1, 1))
-        height, nearest, selected = 0., float('inf'), None
-        for item in self.creations:
-            placement, height = item.placement(height, self.piling)
+        nearest, selected = float('inf'), None
+        if (item := self.creation) is not None:
+            placement, _ = item.placement()
             transforms = item.scene.transforms()
             for mesh in item.scene.meshes:
                 local = np.linalg.inv(placement @ transforms[mesh.body])
@@ -216,3 +194,4 @@ class Viewport(QOpenGLWidget):
                     nearest, selected = enter, item.scene.joints.get(mesh.body)
         if selected:
             selected.active = not selected.active
+            self.timer.start()

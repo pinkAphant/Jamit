@@ -5,9 +5,9 @@ from pathlib import Path
 import sys
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Qt
-from PySide6.QtGui import QSurfaceFormat
+from PySide6.QtGui import QFontDatabase, QSurfaceFormat
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+    QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QPushButton, QSplitter, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -57,6 +57,8 @@ class Jamit(QMainWindow):
         self.report.setReadOnly(True)
         self.tabs = QTabWidget()
         for label, pane in [('Python', self.editor), ('Native CAD', self.native), ('Assembly', self.report)]:
+            pane.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+            pane.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
             self.tabs.addTab(pane, label)
         self.origin = QLabel()
         self.load_returned = self.button('Load returned Python', self.restore_source)
@@ -80,32 +82,36 @@ class Jamit(QMainWindow):
         self.catalog_button = self.button('Load Fireworks models', self.fetch_catalog)
         self.prompt = QLineEdit()
         self.prompt.setMaxLength(800)
-        self.prompt.setPlaceholderText('Describe or search for a 3D object')
+        self.prompt.setPlaceholderText('Search local CAD')
         self.prompt.returnPressed.connect(self.submit)
         self.make = self.button('Make', self.submit)
         self.models.currentTextChanged.connect(self.model_changed)
         self.export = self.button('Export GLB', self.export_glb)
         self.export.setEnabled(False)
-        pile = QCheckBox('Pile mode')
-        pile.toggled.connect(self.viewer.set_pile)
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.viewer)
         split.addWidget(work)
-        split.setSizes([790, 450])
+        split.setStretchFactor(0, 3)
+        split.setStretchFactor(1, 2)
+        split.setSizes([760, 440])
         main = QWidget()
         layout = QVBoxLayout(main)
-        layout.addLayout(self.row(QLabel('Model'), self.models, self.catalog_button,
-                                  self.button('Settings', self.configure), self.export))
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
+        header = self.row(QLabel('Model'), self.models, self.catalog_button,
+                          self.button('Settings', self.configure))
+        header.addStretch(1)
+        header.addWidget(self.export)
+        layout.addLayout(header)
         layout.addWidget(split, 1)
-        layout.addLayout(self.row(QLabel('Drag to orbit · Scroll to zoom · Click a moving part'),
-                                  self.button('Reset view', self.viewer.reset),
-                                  self.button('Toggle joints', self.viewer.toggle_joints), pile))
-        layout.addLayout(self.row(self.prompt, self.make, self.button('Surprise', self.surprise)))
-        layout.addLayout(self.row(*(self.button(q, partial(self.preset, q)) for q in
-                                    ['Blue pickup', 'Red balloon', 'Pink sofa', 'Cabinet'])))
+        viewport_controls = self.row(self.button('Reset view', self.viewer.reset),
+                                     self.button('Toggle joints', self.viewer.toggle_joints))
+        viewport_controls.addStretch(1)
+        viewport_controls.addWidget(QLabel('Drag to orbit · Scroll to zoom'))
+        layout.addLayout(viewport_controls)
+        layout.addLayout(self.row(self.prompt, self.make))
         self.setCentralWidget(main)
         self.prompt.setFocus()
-        self.start_build(partial(build, 'cabinet'))
 
     @staticmethod
     def button(label, action):
@@ -127,7 +133,9 @@ class Jamit(QMainWindow):
         return text
 
     def model_changed(self):
-        self.make.setText('Generate (paid)' if self.model() else 'Make')
+        remote = bool(self.model())
+        self.make.setText('Generate (paid)' if remote else 'Make')
+        self.prompt.setPlaceholderText('Describe the CAD to generate' if remote else 'Search local CAD')
 
     def run_job(self, call, done):
         job = Job(call)
@@ -181,13 +189,6 @@ class Jamit(QMainWindow):
             if effort.text().strip():
                 settings['reasoning_effort'] = effort.text().strip()
             self.settings[model] = settings
-
-    def preset(self, prompt):
-        self.prompt.setText(prompt)
-        self.submit()
-
-    def surprise(self):
-        self.submit('Design a surprising colorful toy with moving parts' if self.model() else 'surprise')
 
     def submit(self, prompt=None):
         prompt = prompt if isinstance(prompt, str) else self.prompt.text().strip()
