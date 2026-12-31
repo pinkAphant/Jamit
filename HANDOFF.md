@@ -1,0 +1,34 @@
+# Jamit engineering handoff
+
+## User intent
+
+Build a general prompt-driven 3D maker in Python with native KHR3 CAD, editable GLB output, selectable Fireworks models, working joints, and an actual world-space floor portal and literal pile of poop. Preserve agency over models and generated parts. Accept informal, typo-heavy prompts as written. Give technical answers using dimensions, constraints, source and tests. Do not ask the user to normalize their spelling or infer expertise from it. Use screenshots as supporting evidence only.
+
+## Current state
+
+Workspace /Users/nate/Documents/GitHub/Jamit. A local Python process is serving http://127.0.0.1:8765/. Leave active generation requests alone. Python code changes require restarting the server after requests finish. JS changes need npm run build. See README.md for commands. No key belongs in this file, client code or logs.
+
+- app.py serves the viewer, /make for local lookup, /models for Fireworks discovery and /generate for paid generation. No generated request history is persisted. Export saves the latest GLB. An open tab may still run an older bundle. Export any wanted object before refreshing.
+- picker.js and models.json implement quick picks, searchable catalog and custom IDs. The direct picker URL is http://127.0.0.1:8765/?models=1. The active request should retain the model selected at submission and display that provenance on the result. A model switch during generation currently changes the UI selection.
+- Fireworks uses FIREWORKS_API_KEY. Shibugaki CAD is a deployed rank-16 GLM 5.3 Flash adapter according to peftDetails. The catalog marked chat false but the user's Shibugaki test returned a queen bed. Do not block it on that flag. Qwen4-35B-A3B adapters are separate on HF under pifreak. The exact training format for Shibugaki has not been confirmed.
+- fireworks_api.py SYSTEM and plan() restrict remote output to a custom JSON tuple format, 3 solids and hinges only. This restriction came from the implementation. The request for genuine Python KHR3 generation is unresolved. Do not present a hardcoded bed as the solution.
+- viewer.js uses Three.js GLTFLoader, motion.js binds joint nodes and moves them through authored limits. The cabinet alone gets viewer-side rounded box replacement. The downloaded geometry differs. pile.js uses approximate Cannon boxes and six sample toys. Simulation resets on additions. The portal is still a CSS overlay in index.html. swirls.py and swirls.glb are a standalone KHR3 loft experiment, not connected to the viewer. cabinet.py and cabinet.glb implement two independent doors.
+- Local maker.py uses tiny.py, a six-weight lexical ranker trained on names. It retrieves a document and edits colors. It does not learn geometry. ../CubicWave/khr3-documents.jsonl.gz holds 2,603 native rows, including 2,583 distinct file stems. Repeated IDs require grouping for evaluation. Jamit.ipynb was exercised locally, not on Kaggle.
+
+## Source of truth
+
+Installed khr3 0.43.0. Read ../khr3/packages/cad/src/schema.ts lines 93, 290, 346 and 367 for KhrCadSolid, joint, body and document. ../khr3/packages/python/src/khr3/_schema.py is generated. It has typed bodies and joints but aliases KhrCadSolid to dict[str, Any]. Use the full TypeScript union for per-solid fields. ../khr3/packages/core/src/schema.ts covers runtime physics. The Python wrapper produces dictionaries and compile_glb calls compile_many with the wheel's _compiler.mjs via Node. Python compilation and round trips work. No package update was needed.
+
+The 12 solid kinds are box, sphere, cylinder, capsule, hollowBox, profile, panel, loft, revolve, sweep, repeat and mirror. The four joints are revolute, prismatic, fixed and spherical. Native KHR3 is already structured. Preserve params, bodies, anchor frames, transforms, materials and units. Schema conformance alone does not guarantee geometrical separation.
+
+## Next engineering work
+
+1. Replace the three-shape remote bottleneck with native KHR3 authoring. The user wants Python. Support generated Python constructor calls and parametric assembly with isolation from credentials, files and networking. Keep the actual source, selected model, diagnostics and compiled artifact available for inspection. Do not execute arbitrary text in the API process. Use the native schema for validation and document unsupported features explicitly.
+2. Add a general assembly check. Derive adjoining surfaces from shared dimensions. For axis-aligned boxes calculate signed interval intersections on each axis. Positive extent on all three means volume penetration. One zero extent and two positive extents indicate face contact. Distinguish opposite-facing internal contact from exterior same-facing coplanar duplicates. For rotations or curved geometry use transformed triangles or suitable narrow-phase tests after broad-phase bounds. Check within bodies as well as between them. Report body IDs, solid names, axis, units, tolerance and offending area or depth. Treat intentional embedded hardware separately. Avoid global render offsets that hide defects.
+3. Regression fixture already measured with installed Python compile_glb. Original cabinet back center z=-0.476 m, thickness 0.048 m. Side center z=0, depth 1 m. Both rear planes land at -0.500 m. The right side spans x=[1.39,1.50] m and the old back spans [-1.50,1.50] m, producing 110 mm of duplicate exterior width. A two-box compile preserved both independent meshes. Current cabinet.py narrows the back to 2.78 m and insets its rear plane to -0.488 m. This cabinet-specific edit did not fix remote generation. No actual bed GLB was found in the workspace. The headboard artifact remains unverified. Capture generated CAD and inspect exported vertices before assigning cause.
+4. Use the original acceptance prompt “Make a Queen Bed with 2 pillows and a red blankey bed set.” Verify two separate supported pillows, a red cover, plausible dimensions and no arbitrary moving joints. Another acceptance prompt is a rectangular cabinet with two outward-opening doors. Verify hinge range, clearance and return to closed. Test across several prompts, not a special-case path.
+5. Replace CSS portal with a depth-tested horizontal 3D surface in the floor and world-space effects. Preserve orbit, object occlusion, contact and export semantics. Wire in literal poop geometry. Keep the model choice easy to find.
+
+## Checks
+
+npm test exercises four presets via HTTP and checks moving vertices. node ui-test.mjs uses a simulated DOM, mock renderer, real catalog and intercepted paid generation. .venv/bin/python test_fireworks.py uses mock outputs from the old format and needs updating alongside the generator. The browser automation connection was unavailable. No visual verification by the agent. Preserve the user's running session while they test.
