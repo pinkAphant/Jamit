@@ -2,7 +2,6 @@ import functools, random
 from tiny import DATA, tokens, grams, features, gzip, json, np, Path
 from cabinet import cabinet, ball, tube, body, document, compile_glb, block
 from collections import Counter
-from swirls import poop
 
 palette=dict(blue='#2664fb',red='#fa2637',orange='#ff811b',yellow='#ffbd18',pink='#ff69aa',green='#29ae75',purple='#894bef',white='#fff9ee',black='#252533',teal='#19b0ad')
 ignore=set('make makke create build show give generate a me please the an with i want of and my two 2 doors rectangular that open up'.split())
@@ -34,8 +33,6 @@ def make(prompt):
     words=tokens(prompt)
     color=next((palette[w] for w in words if w in palette),None)
     q=[w for w in words if w not in palette and w not in ignore]
-    if q in (['poop'], ['pile', 'poop']):
-        return poop()
     if q in (['cabinet'],['cupboard'],['wardrobe']):
         return cabinet(color or '#ffad32')
     if len(q)==1 and q[0] in ('ball','sphere','balloon','baln','baloon','ballon'):

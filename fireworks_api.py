@@ -1,5 +1,5 @@
 """Request Python KHR3 authoring from the user-selected Fireworks model."""
-import json, os, re
+import json, os, re, sys
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from cad_build import build_source
@@ -36,8 +36,8 @@ SYSTEM = """Author a native KHR3 0.43 CAD assembly as Python. Return only the Py
 source (one Python code fence is also accepted). Keep the user's design intent,
 including informal spelling, explicit part counts and colors. Use real-scale
 dimensions, +Y up, front +Z, floor Y=0. Create named editable parts.
-Assign the result to cad. Constructors are already in scope. On macOS use ordinary Python including functions, loops, conditionals, comprehensions, math and khr3.
-All math functions and constructors below are in scope. No file or network access.
+Assign the result to cad. The constructors below are already in scope.
+No file or network access.
 
 Example:
 width = 0.8
@@ -98,9 +98,18 @@ def generate(prompt, model, *, max_tokens=None, reasoning_effort=None):
         settings['reasoning_effort'] = reasoning_effort
     if not isinstance(model, str) or not re.fullmatch(r'[A-Za-z0-9_./:@-]{1,230}', model):
         raise Problem('Enter a Fireworks model or deployment ID.')
+    system = SYSTEM
+    if sys.platform == 'darwin':
+        system += ("\nUse ordinary Python including functions, loops, conditionals, "
+                   "comprehensions, math and khr3. Math functions are already in scope.")
+    else:
+        system += ("\nThis host uses the limited interpreter. Use assignments, for loops, "
+                   "simple list comprehensions, append, literals, arithmetic and the provided "
+                   "constructors. Omit imports, function definitions, conditionals and module attributes. "
+                   "Use only sin, cos, sqrt, radians, abs, min, max, pi and tau for math.")
     reply = call('chat/completions', dict(
         model=model, **settings,
-        messages=[dict(role='system', content=SYSTEM), dict(role='user', content=prompt)],
+        messages=[dict(role='system', content=system), dict(role='user', content=prompt)],
     ))
     try:
         choice = reply['choices'][0]

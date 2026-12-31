@@ -1,2 +1,5 @@
 khr3[node]==0.43.0
 numpy>=2
+
+PySide6-Essentials>=6.8,<7
+moderngl>=5.12,<6

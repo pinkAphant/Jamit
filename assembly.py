@@ -184,7 +184,7 @@ def coplanar_faces(a, b, tolerance, deadline):
             for (kind, axis), area in areas.items()]
 
 
-def sampled_depth(source, target, low, high, tolerance, deadline):
+def sampled_overlap(source, target, low, high, tolerance, deadline):
     """Ray parity at exported vertices, edge midpoints and face centroids."""
     triangles = source.triangles
     points = np.vstack((triangles.reshape(-1, 3), triangles.mean(axis=1),
@@ -193,8 +193,6 @@ def sampled_depth(source, target, low, high, tolerance, deadline):
     points = np.unique(np.round(points, 8), axis=0)
     if len(points) > 256:
         points = points[np.linspace(0, len(points)-1, 256, dtype=int)]
-    best = 0.0
-    best_axis = 0
     origin, second, third = target.triangles.transpose(1, 0, 2)
     edge1, edge2 = second - origin, third - origin
     for axis in range(3):
@@ -217,10 +215,8 @@ def sampled_depth(source, target, low, high, tolerance, deadline):
             hits = hits[np.r_[True, np.diff(hits) > tolerance]]
             behind, ahead = hits[hits < 0], hits[hits > 0]
             if len(ahead) % 2 and len(behind) % 2:
-                depth = min(-behind[-1], ahead[0])
-                if depth > best:
-                    best, best_axis = float(depth), axis
-    return best, best_axis
+                return True
+    return False
 
 
 def inspect(data, tolerance=TOLERANCE, seconds=5):
@@ -251,11 +247,9 @@ def inspect(data, tolerance=TOLERANCE, seconds=5):
                     if depth > tolerance:
                         findings.append(dict(kind='penetration', depthM=depth, axis=axis, method='box_sat'))
                 elif min(span) > tolerance:
-                    depth, axis = max(sampled_depth(a, b, b.low, b.high, tolerance, deadline),
-                                      sampled_depth(b, a, a.low, a.high, tolerance, deadline))
-                    if depth > tolerance:
-                        findings.append(dict(kind='sampled_penetration', depthM=depth, axis=AXES[axis],
-                                             method='mesh_ray_parity'))
+                    if (sampled_overlap(a, b, b.low, b.high, tolerance, deadline)
+                            or sampled_overlap(b, a, a.low, a.high, tolerance, deadline)):
+                        findings.append(dict(kind='sampled_penetration', method='mesh_ray_parity'))
             for finding in findings:
                 labels = [f'{p.body}/{p.name}' for p in (a, b)]
                 if finding['kind'] in ('penetration', 'sampled_penetration') and frozenset(labels) in allowed:

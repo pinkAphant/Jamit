@@ -9,10 +9,30 @@ import subprocess
 import sys
 
 from assembly import inspect, with_metadata
-from cad_source import SourceError, interpret, normalize
+from cad_source import MAX_LITERAL_SOURCE, MAX_SOURCE, SourceError, interpret, normalize
+
+
+def document_literal(source):
+    """Read the dictionary assignment emitted by local builds."""
+    import ast
+
+    if not source.startswith("cad = {"):
+        return None
+    try:
+        value = ast.literal_eval(source.removeprefix("cad = ").strip())
+    except (SyntaxError, ValueError, TypeError, RecursionError):
+        return None
+    return value if isinstance(value, dict) else None
 
 
 def author(source):
+    if len(source) > MAX_LITERAL_SOURCE:
+        raise SourceError("CAD source is too long")
+    literal = document_literal(source)
+    if literal is not None:
+        return literal
+    if len(source) > MAX_SOURCE:
+        raise SourceError("Python source is too long")
     if sys.platform != 'darwin':
         return interpret(source)
     worker = Path(__file__).with_name('python_worker.py').resolve()

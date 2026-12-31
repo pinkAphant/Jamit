@@ -8,6 +8,7 @@ import re
 from khr3 import body, box, capsule, document, param, solid
 
 MAX_SOURCE = 4_000_000
+MAX_LITERAL_SOURCE = 16_000_000
 CONSTRUCTORS = {fn.__name__: fn for fn in (body, box, capsule, document, param, solid)}
 BINARY = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
           ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
@@ -222,7 +223,7 @@ SOLID_FIELDS = {
     'loft': 'rings | density deform colliderMode',
     'revolve': 'profile | segments angleDeg density deform colliderMode',
     'sweep': 'section path | frame twistDeg closed density deform colliderMode',
-    'repeat': 'mode count solid | step start rotateStepDeg radius axis startAngleDeg sweepAngleDeg alignToAngle angleDeg',
+    'repeat': 'mode count solid | step start rotateStepDeg radius axis at startAngleDeg sweepAngleDeg alignToAngle angleDeg',
     'mirror': 'axis solid | keepOriginal',
 }
 
