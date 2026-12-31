@@ -24,7 +24,7 @@ For Kaggle, import `Jamit.ipynb`, attach the archive as private input, and enabl
 
 ## Fireworks
 
-Set `FIREWORKS_API_KEY` before launching. Select a quick pick, load the catalog, or type an exact model ID. **Settings** applies a token budget and reasoning effort to the selected model. Generate sends a paid prompt when a Fireworks model is selected.
+Set `FIREWORKS_API_KEY` before launching. Open the model dropdown to load the catalog, select a model, or type an exact ID. **Settings** in the same dropdown applies a token budget and reasoning effort to the selected model. Generate sends a paid prompt when a Fireworks model is selected.
 
 The macOS authoring worker applies a deny-default sandbox before executing generated Python. Other Unix platforms use the limited constructor interpreter. KHR3 compilation uses its bundled compiler runtime.
 

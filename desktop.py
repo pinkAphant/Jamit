@@ -4,12 +4,12 @@ import json
 from pathlib import Path
 import sys
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Qt
-from PySide6.QtGui import QFontDatabase, QSurfaceFormat
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeySequence, QSurfaceFormat
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+    QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
-    QPlainTextEdit, QPushButton, QSplitter, QTabWidget, QVBoxLayout, QWidget,
+    QGraphicsDropShadowEffect, QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from app import build
@@ -35,6 +35,41 @@ class Job(QRunnable):
             self.signals.done.emit(None, error)
         else:
             self.signals.done.emit(result, None)
+
+
+class ModelPicker(QComboBox):
+    opened = Signal()
+    settings_requested = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setEditable(True)
+        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.lineEdit().setPlaceholderText('Search or enter a model ID')
+        self.setMinimumWidth(290)
+        self.addItem('Local library', '')
+        self.addItem('Settings…', None)
+        self.view().pressed.connect(self.remember_selection)
+        self.activated.connect(self.select_item)
+        self.previous = (0, 'Local library')
+
+    def remember_selection(self, *_):
+        if self.currentIndex() != 1:
+            self.previous = self.currentIndex(), self.currentText()
+
+    def showPopup(self):
+        self.remember_selection()
+        self.opened.emit()
+        super().showPopup()
+
+    def select_item(self, index):
+        if index == 1:
+            index, text = self.previous
+            self.setCurrentIndex(index)
+            self.setEditText(text)
+            QTimer.singleShot(0, self.settings_requested.emit)
+        else:
+            self.remember_selection()
 
 
 class Jamit(QMainWindow):
@@ -64,56 +99,99 @@ class Jamit(QMainWindow):
         self.load_returned = self.button('Load returned Python', self.restore_source)
         self.load_returned.hide()
         self.compile = self.button('Build Python', self.compile_source)
-        work = QWidget()
-        layout = QVBoxLayout(work)
+        self.work = QDialog(self)
+        self.work.setWindowTitle('Python & CAD')
+        self.work.resize(800, 600)
+        layout = QVBoxLayout(self.work)
         layout.addWidget(self.origin)
         layout.addWidget(self.tabs)
         layout.addLayout(self.row(self.compile, self.button('Save tab', self.save_tab), self.load_returned))
 
-        self.models = QComboBox()
-        self.models.setEditable(True)
-        self.models.addItem('Local library', '')
+        self.model_dialog = QDialog(self)
+        self.model_dialog.setWindowTitle('Model')
+        self.models = ModelPicker()
+        QVBoxLayout(self.model_dialog).addWidget(self.models)
+        self.model_dialog.resize(460, 64)
+        self.catalog_loaded = False
+        self.catalog_loading = False
+        self.models.opened.connect(self.fetch_catalog)
+        self.models.settings_requested.connect(self.configure)
         self.models.addItem('Shibugaki CAD', 'accounts/admin-uydt6cyfnk6s/models/shibugaki-cad-0ee48e90')
         self.models.addItem('GLM 5.3 Flash', 'accounts/fireworks/models/glm-5p3-flash')
         self.models.addItem('DeepSeek V4.1 Flash', 'accounts/fireworks/models/deepseek-v4p1-flash')
-        self.models.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.models.lineEdit().setPlaceholderText('Search or enter a model ID')
-        self.models.setMinimumWidth(290)
-        self.catalog_button = self.button('Load Fireworks models', self.fetch_catalog)
-        self.prompt = QLineEdit()
+        self.setCentralWidget(self.viewer)
+        self.prompt = QLineEdit(self.viewer)
         self.prompt.setMaxLength(800)
-        self.prompt.setPlaceholderText('Search local CAD')
+        self.prompt.setAccessibleName('Prompt')
         self.prompt.returnPressed.connect(self.submit)
-        self.make = self.button('Make', self.submit)
+        font_id = QFontDatabase.addApplicationFont(str(Path(__file__).with_name('fonts') / 'DM-Sans.ttf'))
+        families = QFontDatabase.applicationFontFamilies(font_id)
+        self.prompt.setFont(QFont(families[0] if families else self.font().family(), 17))
+        self.prompt.setStyleSheet("""
+            QLineEdit { background: white; color: #252335; padding: 0 22px;
+                        border: 1px solid #ded9eb; border-radius: 22px;
+                        selection-background-color: #7046fa; placeholder-text-color: #736d84; }
+            QLineEdit:focus { border: 2px solid #896df5; padding: 0 21px; }
+        """)
+        shadow = QGraphicsDropShadowEffect(self.prompt)
+        shadow.setBlurRadius(32)
+        shadow.setOffset(0, 6)
+        shadow.setColor(QColor(56, 34, 107, 36))
+        self.prompt.setGraphicsEffect(shadow)
+        self.message = QLabel(self.viewer)
+        self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.message.setWordWrap(True)
+        self.message.setTextFormat(Qt.TextFormat.PlainText)
+        self.message.setStyleSheet('color: #342b50; background: #fffefa; border-radius: 10px; padding: 6px')
+        self.message.hide()
         self.models.currentTextChanged.connect(self.model_changed)
-        self.export = self.button('Export GLB', self.export_glb)
+        self.model_changed()
+        file_menu = self.menuBar().addMenu('File')
+        self.export = file_menu.addAction('Export GLB…', self.export_glb)
+        self.export.setShortcut(QKeySequence('Ctrl+E'))
         self.export.setEnabled(False)
-        split = QSplitter(Qt.Orientation.Horizontal)
-        split.addWidget(self.viewer)
-        split.addWidget(work)
-        split.setStretchFactor(0, 3)
-        split.setStretchFactor(1, 2)
-        split.setSizes([760, 440])
-        main = QWidget()
-        layout = QVBoxLayout(main)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(8)
-        header = self.row(QLabel('Model'), self.models, self.catalog_button,
-                          self.button('Settings', self.configure))
-        header.addStretch(1)
-        header.addWidget(self.export)
-        layout.addLayout(header)
-        layout.addWidget(split, 1)
-        pile = QCheckBox('Pile mode')
-        pile.toggled.connect(self.viewer.set_pile)
-        viewport_controls = self.row(self.button('Reset view', self.viewer.reset),
-                                     self.button('Toggle joints', self.viewer.toggle_joints), pile)
-        viewport_controls.addStretch(1)
-        viewport_controls.addWidget(QLabel('Drag to orbit · Scroll to zoom'))
-        layout.addLayout(viewport_controls)
-        layout.addLayout(self.row(self.prompt, self.make))
-        self.setCentralWidget(main)
+        tools = self.menuBar().addMenu('Tools')
+        tools.addAction('Model…', self.choose_model).setShortcut(QKeySequence('Ctrl+Shift+M'))
+        tools.addAction('Python & CAD…', self.open_workbench).setShortcut(QKeySequence('Ctrl+K'))
+        view = self.menuBar().addMenu('View')
+        view.addAction('Zoom in', partial(self.viewer.zoom_by, 1.2)).setShortcut(QKeySequence.StandardKey.ZoomIn)
+        view.addAction('Zoom out', partial(self.viewer.zoom_by, 1 / 1.2)).setShortcut(QKeySequence.StandardKey.ZoomOut)
+        view.addAction('Reset view', self.viewer.reset).setShortcut(QKeySequence('Ctrl+0'))
+        self.joints = view.addAction('Toggle joints', self.viewer.toggle_joints)
+        self.joints.setEnabled(False)
+        self.pile = view.addAction('Pile mode')
+        self.pile.setCheckable(True)
+        self.pile.toggled.connect(self.set_pile)
         self.prompt.setFocus()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width = min(640, self.viewer.width() - 48)
+        left = (self.viewer.width() - width) // 2
+        top = self.viewer.height() - 94
+        self.prompt.setGeometry(left, top, width, 58)
+        self.message.setGeometry(left, top - 66, width, 56)
+
+    def notify(self, text):
+        self.message.setText(text)
+        self.message.setToolTip(text)
+        self.message.setVisible(bool(text))
+
+    def choose_model(self):
+        self.fetch_catalog()
+        self.model_dialog.show()
+        self.model_dialog.raise_()
+        self.models.setFocus()
+        self.model_dialog.activateWindow()
+
+    def open_workbench(self):
+        self.work.show()
+        self.work.raise_()
+        self.work.activateWindow()
+
+    def set_pile(self, enabled):
+        self.viewer.set_pile(enabled)
+        self.joints.setEnabled(any(item.scene.joints for item in self.viewer.creations))
 
     @staticmethod
     def button(label, action):
@@ -135,9 +213,11 @@ class Jamit(QMainWindow):
         return text
 
     def model_changed(self):
-        remote = bool(self.model())
-        self.make.setText('Generate (paid)' if remote else 'Make')
-        self.prompt.setPlaceholderText('Describe the CAD to generate' if remote else 'Search local CAD')
+        model = self.model()
+        self.prompt.setPlaceholderText(
+            f'Describe an object · {self.models.currentText()} (paid)' if model else 'What do you want to make?'
+        )
+        self.prompt.setToolTip(model or 'Local library')
 
     def run_job(self, call, done):
         job = Job(call)
@@ -145,27 +225,34 @@ class Jamit(QMainWindow):
         self.pool.start(job)
 
     def fetch_catalog(self):
-        self.catalog_button.setEnabled(False)
+        if self.catalog_loaded or self.catalog_loading:
+            return
+        self.catalog_loading = True
         self.run_job(catalog, self.catalog_ready)
 
     def catalog_ready(self, rows, error):
-        self.catalog_button.setEnabled(True)
+        self.catalog_loading = False
         if error:
-            QMessageBox.warning(self, 'Fireworks catalog', str(error))
+            self.notify(str(error))
             return
+        self.catalog_loaded = True
         labels = json.loads(Path(__file__).with_name('models.json').read_text())
         for row in rows:
             model = row['id']
             if self.models.findData(model) < 0:
                 label = labels.get(model.rsplit('/', 1)[-1], model)
+                if self.models.findText(label) >= 0:
+                    label = model
                 self.models.addItem(label if row['chat'] else label + ' (chat unverified)', model)
+        if self.models.view().isVisible():
+            self.models.view().doItemsLayout()
 
     def configure(self):
         model = self.model()
         if not model:
-            self.statusBar().showMessage('Select a Fireworks model to set its generation options.')
+            self.notify('Select a Fireworks model to set its generation options.')
             return
-        dialog = QDialog(self)
+        dialog = QDialog(self.model_dialog)
         dialog.setWindowTitle('Fireworks settings')
         form = QFormLayout(dialog)
         saved = self.settings.get(model, {})
@@ -209,21 +296,25 @@ class Jamit(QMainWindow):
             return
         self.building = True
         self.submitted_editor = self.editor.toPlainText()
-        self.make.setEnabled(False)
+        self.prompt.setReadOnly(True)
         self.compile.setEnabled(False)
-        self.statusBar().showMessage('Building…')
+        self.notify('Building…')
+        self.work.setWindowTitle('Building…')
         self.run_job(lambda: Scene(call()), self.build_ready)
 
     def build_ready(self, scene, error):
         self.building = False
-        self.make.setEnabled(True)
+        self.prompt.setReadOnly(False)
         self.compile.setEnabled(True)
+        self.work.setWindowTitle('Python & CAD')
         changed = self.editor.toPlainText() != self.submitted_editor
         if error:
             source = getattr(error, 'source', None)
             if source:
                 self.receive_source(source, getattr(error, 'model', None), changed)
-            self.statusBar().showMessage(str(error))
+            self.notify(str(error))
+            if self.work.isVisible():
+                QMessageBox.warning(self.work, 'Build Python', str(error))
             return
         self.latest = scene
         self.viewer.add(scene)
@@ -232,10 +323,9 @@ class Jamit(QMainWindow):
         self.receive_source(meta.get('source', ''), meta.get('model'), changed)
         self.native.setPlainText(json.dumps(scene.document, indent=2))
         self.report.setPlainText(json.dumps(meta.get('assembly'), indent=2))
-        message = scene.document['name']
-        if changed:
-            message += ' · Draft preserved'
-        self.statusBar().showMessage(message)
+        self.joints.setEnabled(any(item.scene.joints for item in self.viewer.creations))
+        self.notify('Draft preserved' if changed else '')
+        self.setWindowTitle(scene.document['name'] + ' — Jamit')
 
     def receive_source(self, source, model, preserve):
         if preserve:
@@ -256,7 +346,8 @@ class Jamit(QMainWindow):
             self.tabs.setCurrentWidget(self.editor)
 
     def save_file(self, name, data):
-        path, _ = QFileDialog.getSaveFileName(self, 'Save', name)
+        parent = self.work if self.work.isActiveWindow() else self
+        path, _ = QFileDialog.getSaveFileName(parent, 'Save', name)
         if path:
             try:
                 Path(path).write_bytes(data)

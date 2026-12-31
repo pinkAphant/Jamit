@@ -110,12 +110,48 @@ class Viewport(QOpenGLWidget):
                 }""",
         )
         self.ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND)
-        self.floor = self.upload([(-12, -.004, -12), (12, -.004, -12), (12, -.004, 12),
-                                  (-12, -.004, -12), (12, -.004, 12), (-12, -.004, 12)])
+        self.background = self.ctx.program(
+            vertex_shader="""#version 330
+                void main() {
+                    vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+                    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+                }""",
+            fragment_shader="""#version 330
+                uniform vec2 size;
+                uniform float pixel_ratio;
+                uniform vec3 shadow;
+                out vec4 fragment;
+                void main() {
+                    vec2 p = gl_FragCoord.xy / pixel_ratio;
+                    vec2 uv = p / size;
+                    float edge = smoothstep(0.04, 0.75, length(uv - vec2(.48, .58)));
+                    vec3 paper = mix(vec3(1.,.996,.98), vec3(.945,.933,.984), edge);
+                    vec2 cell = mod(p - size * .5 + 11., 22.) - 11.;
+                    float dotAlpha = 1. - smoothstep(.55, 1.35, length(cell));
+                    paper = mix(paper, vec3(.77,.75,.84), .43 * dotAlpha);
+                    if (shadow.z > 0.) {
+                        vec2 d = (p - shadow.xy) / (shadow.z * vec2(1., .21));
+                        paper *= 1. - .16 * exp(-2.4 * dot(d,d));
+                    }
+                    fragment = vec4(paper, 1.);
+                }""",
+        )
+        self.paper = self.ctx.vertex_array(self.background, [])
 
-    def upload(self, points):
-        vertices = np.column_stack((points, np.tile((0, 1, 0), (len(points), 1))))
-        return self.buffer(vertices.astype('f4'))
+    def draw_background(self, projection):
+        self.ctx.disable(moderngl.DEPTH_TEST)
+        self.background['size'].value = (self.width(), self.height())
+        self.background['pixel_ratio'].value = self.devicePixelRatioF()
+        foot = projection @ [0, 0, 0, 1]
+        radius = 0.
+        if self.creations and self.pitch > 0:
+            item = self.creations[0]
+            span = item.scene.high - item.scene.low
+            radius = max(span[0], span[2]) * item.placement()[0][0, 0] * self.height() * projection[1, 1] * .32
+        self.background['shadow'].value = ((1 + foot[0]) * self.width() / 2,
+                                           (1 + foot[1]) * self.height() / 2, radius)
+        self.paper.render(vertices=3)
+        self.ctx.enable(moderngl.DEPTH_TEST)
 
     def buffer(self, vertices):
         buffer = self.ctx.buffer(vertices.tobytes())
@@ -131,8 +167,10 @@ class Viewport(QOpenGLWidget):
         view[:3, :3] = [right, np.cross(direction, right), direction]
         view[:3, 3] = -view[:3, :3] @ ([0, height * .5, 0] + 15 * direction)
         aspect = max(self.width(), 1) / max(self.height(), 1)
-        half = max(2.55 / min(1, aspect), height * .65) / self.zoom
+        available = max(160, self.height() - 166)
+        half = max(2.55 / aspect, max(2.32, height * .65) * self.height() / available) / self.zoom
         projection = np.diag([1 / (aspect * half), 1 / half, -1 / 40., 1.])
+        projection[1, 3] = 74 / self.height()
         return projection @ view
 
     def draw(self, drawable, transform, color):
@@ -144,9 +182,10 @@ class Viewport(QOpenGLWidget):
         # Qt renders into its own framebuffer, which can change on resize.
         target = self.ctx.detect_framebuffer(self.defaultFramebufferObject())
         target.use()
-        target.clear(.20, .22, .25, 1.)
-        self.program['view_projection'].write(self.view_projection().T.astype('f4').tobytes())
-        self.draw(self.floor, np.eye(4), (.047, .056, .070, 1.))
+        target.clear()
+        projection = self.view_projection()
+        self.draw_background(projection)
+        self.program['view_projection'].write(projection.T.astype('f4').tobytes())
         for item in self.retired:
             for buffer, vao in item.buffers:
                 vao.release()
@@ -187,7 +226,10 @@ class Viewport(QOpenGLWidget):
             self.drag = None
 
     def wheelEvent(self, event):
-        self.zoom = min(5, max(.25, self.zoom * 1.15 ** (event.angleDelta().y() / 120)))
+        self.zoom_by(1.15 ** (event.angleDelta().y() / 120))
+
+    def zoom_by(self, factor):
+        self.zoom = min(5, max(.25, self.zoom * factor))
         self.update()
 
     def pick(self, point):
