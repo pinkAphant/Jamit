@@ -7,7 +7,7 @@ import sys
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Qt
 from PySide6.QtGui import QFontDatabase, QSurfaceFormat
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QPushButton, QSplitter, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -104,8 +104,10 @@ class Jamit(QMainWindow):
         header.addWidget(self.export)
         layout.addLayout(header)
         layout.addWidget(split, 1)
+        pile = QCheckBox('Pile mode')
+        pile.toggled.connect(self.viewer.set_pile)
         viewport_controls = self.row(self.button('Reset view', self.viewer.reset),
-                                     self.button('Toggle joints', self.viewer.toggle_joints))
+                                     self.button('Toggle joints', self.viewer.toggle_joints), pile)
         viewport_controls.addStretch(1)
         viewport_controls.addWidget(QLabel('Drag to orbit · Scroll to zoom'))
         layout.addLayout(viewport_controls)

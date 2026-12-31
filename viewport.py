@@ -30,7 +30,8 @@ class Viewport(QOpenGLWidget):
     def __init__(self):
         super().__init__()
         self.setMinimumSize(480, 360)
-        self.creation = None
+        self.creations = []
+        self.piling = False
         self.retired = []
         self.drag = None
         self.reset()
@@ -41,25 +42,40 @@ class Viewport(QOpenGLWidget):
         self.yaw, self.pitch, self.zoom = -.52, .34, 1.
         self.update()
 
-    def add(self, scene):
-        if self.creation:
-            self.retired.append(self.creation)
-        self.creation = Creation(scene)
-        self.timer.stop()
+    def set_pile(self, enabled):
+        self.piling = enabled
+        if not enabled:
+            self.retired.extend(self.creations[:-1])
+            self.creations = self.creations[-1:]
         self.update()
 
+    def add(self, scene):
+        if not self.piling:
+            self.retired.extend(self.creations)
+            self.creations.clear()
+            self.timer.stop()
+        self.creations.append(Creation(scene))
+        self.update()
+
+    def placements(self):
+        height = 0.
+        for item in self.creations:
+            transform, size = item.placement()
+            transform[1, 3] += height
+            yield item, transform
+            height += size
+
     def toggle_joints(self):
-        if self.creation:
-            joints = self.creation.scene.joints.values()
-            opened = not any(joint.active for joint in joints)
-            for joint in joints:
-                joint.active = opened
-            self.timer.start()
+        joints = [joint for item in self.creations for joint in item.scene.joints.values()]
+        opened = not any(joint.active for joint in joints)
+        for joint in joints:
+            joint.active = opened
+        self.timer.start()
 
     def animate(self):
         moving = False
-        if self.creation:
-            for joint in self.creation.scene.joints.values():
+        for item in self.creations:
+            for joint in item.scene.joints.values():
                 target = joint.opened if joint.active else joint.closed
                 delta = target - joint.value
                 if abs(delta) > 1e-5:
@@ -96,6 +112,7 @@ class Viewport(QOpenGLWidget):
         self.ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND)
         self.floor = self.upload([(-12, -.004, -12), (12, -.004, -12), (12, -.004, 12),
                                   (-12, -.004, -12), (12, -.004, 12), (-12, -.004, 12)])
+
     def upload(self, points):
         vertices = np.column_stack((points, np.tile((0, 1, 0), (len(points), 1))))
         return self.buffer(vertices.astype('f4'))
@@ -105,7 +122,7 @@ class Viewport(QOpenGLWidget):
         return buffer, self.ctx.vertex_array(self.program, [(buffer, '3f 3f', 'position', 'normal')])
 
     def view_projection(self):
-        height = self.creation.placement()[1] if self.creation else 0.
+        height = sum(item.placement()[1] for item in self.creations)
         direction = np.array([math.sin(self.yaw) * math.cos(self.pitch), math.sin(self.pitch),
                               math.cos(self.yaw) * math.cos(self.pitch)])
         right = np.cross([0, 1, 0], direction)
@@ -136,10 +153,9 @@ class Viewport(QOpenGLWidget):
                 buffer.release()
         self.retired.clear()
         transparent = []
-        if (item := self.creation) is not None:
+        for item, placement in self.placements():
             if not item.buffers:
                 item.buffers = [self.buffer(mesh.vertices) for mesh in item.scene.meshes]
-            placement, _ = item.placement()
             transforms = item.scene.transforms()
             for mesh, drawable in zip(item.scene.meshes, item.buffers):
                 args = drawable, placement @ transforms[mesh.body], mesh.color
@@ -179,8 +195,7 @@ class Viewport(QOpenGLWidget):
         inverse = np.linalg.inv(self.view_projection())
         start, end = (inverse @ [x, y, z, 1] for z in (-1, 1))
         nearest, selected = float('inf'), None
-        if (item := self.creation) is not None:
-            placement, _ = item.placement()
+        for item, placement in self.placements():
             transforms = item.scene.transforms()
             for mesh in item.scene.meshes:
                 local = np.linalg.inv(placement @ transforms[mesh.body])

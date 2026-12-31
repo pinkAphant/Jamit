@@ -13,6 +13,7 @@ python3 -m venv .venv
 - Drag to orbit, scroll to zoom, and click a moving body or use **Toggle joints** to preview its motion.
 - Search by object name or describe a design. The local library retrieves CAD and applies simple edits. Fireworks generates new Python CAD.
 - Edit the **Python** tab and use **Build Python** to recompile. **Native CAD** and **Assembly** show the document and static geometry diagnostics. A build that completes while you edit preserves your draft.
+- **Pile mode** stacks successive builds. Turning it off keeps the latest build.
 - **Export GLB** saves the newest artifact and its embedded KHR3 document in the authored pose.
 
 ## Library and notebook
