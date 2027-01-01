@@ -1,4 +1,5 @@
 """Submit the private pifreak CAD pilot. Rerun to resume monitoring."""
+import csv
 import hashlib
 import json
 import os
@@ -39,7 +40,8 @@ def stage():
     if {p.name for p in DATA.iterdir()} != {'catalog.bin','dataset-metadata.json'}:
         raise ValueError('Unexpected file in private upload directory')
     book['cells'][0]['source'] = ['# Kolmo Image CAD private pilot (32 optimizer steps)']
-    book['cells'][-1]['source'] = (f"""import hashlib, json, os, runpy, sys, zipfile
+    book['cells'][-1]['source'] = (f"""import csv
+import hashlib, json, os, runpy, sys, zipfile
 from pathlib import Path
 import torch
 assert torch.cuda.is_available(), 'GPU required'
@@ -67,35 +69,53 @@ assert report['steps'] == 32 and report['examples'].get('vision_python',0) > 0, 
 
 def cli(*args):
     p = subprocess.run(['kaggle', *args], capture_output=True, text=True, errors='replace')
-    result = (p.stdout + p.stderr).strip()
+    result = (p.stdout + '\n' + p.stderr).strip()
     if p.returncode or 'kernel push error' in result.lower() or 'invalid dataset sources' in result.lower():
         raise SystemExit(result or 'Kaggle command failed')
-    return result
+    return p.stdout.strip() or result
+
+
+def wait_for_input():
+    """Confirm the uploaded file directly. GetDatasetStatus can reject private datasets."""
+    for attempt in range(30):
+        try:
+            listing = cli('datasets','files',DS,'--csv')
+        except SystemExit as exc:
+            if not any(code in str(exc) for code in ('403 Client Error','404 Client Error')):
+                raise
+            if attempt >= 2:
+                print('File listing unavailable. Checking ownership in the private account list.', flush=True)
+                owned = cli('datasets','list','--mine','--search',DS.split('/')[1],'--csv')
+                if any(DS in row for row in csv.reader(owned.splitlines())):
+                    print('Found the dataset. The notebook will verify the mounted archive hash.', flush=True)
+                    return
+                raise
+        else:
+            if any('catalog.bin' in row for row in csv.reader(listing.splitlines())):
+                print('Kaggle lists catalog.bin in '+DS, flush=True)
+                return
+        print('Waiting for Kaggle to index the upload...',flush=True)
+        time.sleep(10)
+    raise SystemExit('catalog.bin is not visible yet. Rerun to resume without uploading again.')
 
 
 def run():
     creds = Path(os.environ.get('KAGGLE_CONFIG_DIR',Path.home()/'.kaggle')) / 'credentials.json'
     if json.loads(creds.read_text())['username'].lower() != 'pifreak':
         raise SystemExit('Expected pifreak OAuth account')
-    cli('datasets','list','--mine','--page-size','2')
     created = JOB/'uploaded'
     pushed = JOB/'submitted'
     if not created.exists():
         print(cli('datasets','create','-p',DATA,'--keep-tabular'),flush=True)
         created.touch()
     if not pushed.exists():
-        for _ in range(90):
-            status = json.loads(cli('datasets','status',DS,'--format','json'))['status'].lower()
-            if status == 'ready':
-                break
-            if status in ('error','failed','deleted'):
-                raise SystemExit(status)
-            time.sleep(10)
-        else:
-            raise SystemExit('Dataset still processing. Run again to resume.')
+        wait_for_input()
+        print('Submitting private GPU pilot...',flush=True)
         result = cli('kernels','push','-p',CODE,'--accelerator','NvidiaTeslaT4','--timeout','7200')
         print(result,flush=True)
-        pushed.write_text(result)
+        if 'successfully pushed' not in result.lower():
+            raise SystemExit('Unexpected Kaggle push response. Check the notebook before retrying.')
+        pushed.write_text(result,encoding='utf8')
     print('https://www.kaggle.com/code/'+KERNEL,flush=True)
     while True:
         status = cli('kernels','status',KERNEL)

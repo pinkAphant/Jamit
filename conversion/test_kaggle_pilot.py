@@ -1,0 +1,43 @@
+"""Offline checks for the private dataset submission path."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import kaggle_pilot as pilot
+
+
+class ResumeTests(unittest.TestCase):
+    def test_uploaded_dataset_submits_only_once(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(pilot, 'JOB', Path(folder)), \
+                patch.object(pilot, 'cli') as cli, patch.object(pilot, 'os') as os_mock:
+            os_mock.environ = {'KAGGLE_CONFIG_DIR': folder}
+            (Path(folder)/'credentials.json').write_text('{"username":"pifreak"}')
+            (Path(folder)/'uploaded').touch()
+            cli.side_effect = ['name,total_bytes\ncatalog.bin,52970745',
+                               'Kernel version 1 successfully pushed.',
+                               SystemExit('offline'), SystemExit('offline')]
+            for _ in range(2):
+                with self.assertRaisesRegex(SystemExit, 'offline'):
+                    pilot.run()
+            self.assertEqual([c.args[:2] for c in cli.call_args_list],
+                             [('datasets','files'),('kernels','push'),
+                              ('kernels','status'),('kernels','status')])
+
+    @patch.object(pilot.time, 'sleep')
+    @patch.object(pilot, 'cli')
+    def test_private_listing(self, cli, sleep):
+        cli.side_effect = [SystemExit('403 Client Error') for _ in range(3)] + ['ref,title\n'+pilot.DS+',CAD']
+        pilot.wait_for_input()
+        self.assertIn('--mine', cli.call_args.args)
+
+    @patch.object(pilot.time, 'sleep')
+    @patch.object(pilot, 'cli')
+    def test_unconfirmed_input_stops(self, cli, sleep):
+        cli.side_effect = [SystemExit('403 Client Error') for _ in range(3)] + ['ref,title\nother/model,CAD']
+        with self.assertRaisesRegex(SystemExit, '403'):
+            pilot.wait_for_input()
+
+
+if __name__ == '__main__':
+    unittest.main()
