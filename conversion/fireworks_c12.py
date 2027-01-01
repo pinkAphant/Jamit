@@ -87,6 +87,11 @@ def main():
                       WANDB_MODE="disabled", TOKENIZERS_PARALLELISM="false")
     from training.examples.skill_to_weights import common
     from training.recipes import sft_loop
+    from fireworks.training.sdk.client import TrainingTier, TRAINING_TIER_ENV, TRAINING_TIER_HEADER
+    tier = TrainingTier(os.environ[TRAINING_TIER_ENV])
+    if tier is not TrainingTier.FREE or TRAINING_TIER_HEADER != "Fireworks-Training-Tier":
+        raise RuntimeError("Cannot verify the Fireworks free training tier")
+    print(f"SDK request setting: {TRAINING_TIER_HEADER}={tier.value}")
     from training.utils.supervised import render_messages_to_datums
     if common.BASE_MODEL!=BASE:
         raise RuntimeError("Cookbook base model changed")
@@ -115,19 +120,20 @@ def main():
     print("Report",work/"preflight.json")
     if len(accepted)<0.95*len(rows):
         raise RuntimeError("Over 5% of documents exceed the limit. Review the report before training.")
-    if mode=="preflight":
-        return
-    if fetch(resource,missing_ok=True) is not None:
-        print("Model already registered",resource)
-        return
     data=work/"train.jsonl"
     log=work/"fit"
-    cfg=sft_loop.Config(serverless=True,training_tier="free",log_path=str(log),
+    cfg=sft_loop.Config(serverless=True,training_tier=tier.value,log_path=str(log),
         base_model=BASE,tokenizer_model=common.TOKENIZER_MODEL,renderer_name=common.RENDERER_NAME,
         dataset=str(data),lora_rank=16,max_seq_len=LIMIT,epochs=1,batch_size=4,
         learning_rate=1e-4,dcp_save_interval=25,weight_decay=0.,render_workers=1,output_model_id=model)
     if cfg.training_tier!="free" or not cfg.serverless:
         raise RuntimeError("Only free serverless training is permitted")
+    print(f"Recipe verified: serverless={cfg.serverless}, training_tier={cfg.training_tier}")
+    if mode=="preflight":
+        return
+    if fetch(resource,missing_ok=True) is not None:
+        print("Model already registered",resource)
+        return
     if log.exists():
         raise RuntimeError(f"Previous submission found. Check Fireworks before retrying. Logs in {log}")
     log.mkdir()

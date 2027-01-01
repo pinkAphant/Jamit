@@ -4,15 +4,13 @@ param([switch]$CheckOnly, [switch]$Preflight)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $entry = Join-Path $root 'conversion/fireworks_c12.py'
-$work = Join-Path $root 'exports/catalog/fw-glm'
-$py = Join-Path $work 'env/Scripts/python.exe'
-$uv = (Get-Command uv -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 function Invoke-C12Command([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "C12 command failed with exit code $LASTEXITCODE" }
 }
 Push-Location $root
 $previous = $env:FIREWORKS_API_KEY
+$oldWslEnv = $env:WSLENV
 try {
     Invoke-C12Command 'python' @('-X','utf8',$entry,'check')
     if ($CheckOnly) { return }
@@ -20,23 +18,37 @@ try {
     if (!$secret) { $secret = [Environment]::GetEnvironmentVariable('FIREWORKS_API_KEY','User') }
     if ([string]::IsNullOrWhiteSpace($secret)) { throw 'FIREWORKS_API_KEY is missing in this PowerShell session.' }
     $env:FIREWORKS_API_KEY = $secret.Trim()
-    Invoke-C12Command 'python' @('-X','utf8',$entry,'auth')
-    # Dependency setup does not need an account credential.
-    Remove-Item Env:FIREWORKS_API_KEY -ErrorAction SilentlyContinue
-    if (!(Test-Path -LiteralPath $py)) {
-        Invoke-C12Command $uv @('venv','--python','3.12',"$work/env")
-    }
-    $rev = '31ac78c5da08eeeff5c67f6911cc799b8845b539'
-    $package = "fireworks-training-cookbook @ git+https://github.com/fw-ai-external/cookbook.git@$rev#subdirectory=training"
-    $marker = Join-Path $work "env/ready-$rev-1.2.49"
-    if (!(Test-Path -LiteralPath $marker)) {
-        Invoke-C12Command $uv @('pip','install','--python',$py,'fireworks-ai==1.2.49',$package)
-        New-Item -ItemType File -Path $marker | Out-Null
-    }
-    $env:FIREWORKS_API_KEY = $secret.Trim()
+    $forward = @($oldWslEnv -split ':' | Where-Object { $_ -and $_ -notmatch '^FIREWORKS_(API_KEY|ACCOUNT_ID)(/|$)' })
+    $env:WSLENV = ($forward + 'FIREWORKS_API_KEY/u' + 'FIREWORKS_ACCOUNT_ID/u') -join ':'
     $mode = if ($Preflight) { 'preflight' } else { 'launch' }
-    Invoke-C12Command $py @('-X','utf8','-u',$entry,$mode)
+    $linux = @'
+set -euo pipefail
+cd /mnt/d/Jamit
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+export HF_HOME="/mnt/d/AI/hf_cache"
+entry=conversion/fireworks_c12.py
+python3 -u "$entry" auth
+venv="$HOME/.venvs/fw-glm"
+py="$venv/bin/python"
+rev=31ac78c5da08eeeff5c67f6911cc799b8845b539
+marker="$venv/ready-$rev-1.2.49"
+(
+    unset FIREWORKS_API_KEY
+    if [[ ! -x "$py" ]]; then
+        mkdir -p "$HOME/.venvs"
+        uv venv --python 3.12 "$venv"
+    fi
+    if [[ ! -f "$marker" ]]; then
+        uv pip install --python "$py" --torch-backend cpu 'fireworks-ai==1.2.49' "fireworks-training-cookbook @ git+https://github.com/fw-ai-external/cookbook.git@$rev#subdirectory=training"
+        "$py" -c 'import resource; from training.recipes import sft_loop'
+        touch "$marker"
+    fi
+)
+exec "$py" -u "$entry" "$1"
+'@
+    Invoke-C12Command 'wsl.exe' @('-d','Ubuntu-24.04','--exec','bash','-c',$linux.Replace("`r",""),'fw-glm',$mode)
 } finally {
+    $env:WSLENV = $oldWslEnv
     $env:FIREWORKS_API_KEY = $previous
     $secret = $null
     Pop-Location
