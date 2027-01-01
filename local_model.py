@@ -1,15 +1,15 @@
-"""Local, text-only Qwen inference. The model process never evaluates its output."""
+"""Local, text-only Qwen inference with the trained Jamit adapter. The model process never evaluates its output."""
 import json
 import os
 from pathlib import Path
-import select
 import subprocess
 import sys
 
 
 BASE_MODEL = 'Qwen/Qwen3.5-2B'
 BASE_REVISION = '15852e8c16360a2fea060d615a32b45270f8a8fc'
-MAX_TOKENS = 1536
+ADAPTER = 'pifreak/kolmo-cad-adapter'
+MAX_TOKENS = 16384
 ROOT = Path(__file__).resolve().parent
 
 # Mirror khr3.train.TASKS['jamit_cad']; the published 0.43.0 wheel predates it.
@@ -22,8 +22,9 @@ INSTRUCTION = (
     'real-scale dimensions in meters, +Y up, front +Z and floor Y=0. End with '
     'cad = document("Name", *bodies).'
 )
-# Only the unadapted base gets syntax examples. They're part of every base
-# request, not programs to select or execute when generation fails.
+# Constructor examples for a model that was not trained on jamit_cad (the hosted
+# Fireworks model). The adapter was trained on INSTRUCTION alone, so Local sends
+# INSTRUCTION alone.
 BASE_GUIDE = """
 Choose the shape, dimensions and material for the requested object. Model boxes at their centers. First assign each dimension and hex color to a variable. Here are example patterns. Replace ... with numbers and hex colors; change parts and choose an informative document name.
 Example for a table or bench with four legs:
@@ -60,50 +61,27 @@ Use only the parts the user needs. Use exactly one body for a cube. No comments.
 """
 
 
-def snapshot():
-    home = Path(os.getenv('HF_HOME', '~/.cache/huggingface')).expanduser()
-    hub = Path(os.getenv('HF_HUB_CACHE', home / 'hub')).expanduser()
-    return hub / ('models--' + BASE_MODEL.replace('/', '--')) / 'snapshots' / BASE_REVISION
-
-
-def check_files(weights, adapter):
-    files = ('config.json', 'tokenizer.json', 'chat_template.jinja')
-    if not all((weights / name).is_file() for name in files) or not any(weights.glob('*.safetensors')):
-        raise RuntimeError(f'Cache {BASE_MODEL} at revision {BASE_REVISION} locally. See README.')
-    if adapter is not None:
-        if not all((adapter / name).is_file() for name in ('adapter_config.json', 'adapter_model.safetensors')):
-            raise RuntimeError('Missing local adapter. Fix JAMIT_ADAPTER or unset it for base generation.')
-        config = json.loads((adapter / 'adapter_config.json').read_text())
-        if config.get('base_model_name_or_path') != BASE_MODEL or config.get('revision') not in (None, BASE_REVISION):
-            raise RuntimeError('The adapter does not match the pinned Qwen3.5-2B base.')
-
-
-def load(weights, adapter):
+def load():
     import torch
     import transformers as tf
+    from huggingface_hub import snapshot_download
+    from peft import PeftModel
 
     if not torch.backends.mps.is_available():
         raise RuntimeError('Local generation requires Apple MPS. Check the PyTorch setup in README.')
-    tokenizer = tf.AutoTokenizer.from_pretrained(weights, local_files_only=True)
+    weights = snapshot_download(BASE_MODEL, revision=BASE_REVISION)
+    adapter = snapshot_download(ADAPTER)
+    tokenizer = tf.AutoTokenizer.from_pretrained(weights)
     cls = getattr(tf, 'AutoModelForMultimodalLM', None) or tf.AutoModelForImageTextToText
-    model = cls.from_pretrained(weights, local_files_only=True, dtype=torch.bfloat16,
-                                attn_implementation='sdpa').to('mps')
-    if adapter is not None:
-        try:
-            from peft import PeftModel
-        except ImportError as error:
-            raise RuntimeError('Install peft in .venv-model to use JAMIT_ADAPTER.') from error
-        model = PeftModel.from_pretrained(model, str(adapter), local_files_only=True).to('mps')
+    model = cls.from_pretrained(weights, dtype=torch.bfloat16, attn_implementation='sdpa').to('mps')
+    model = PeftModel.from_pretrained(model, adapter).to('mps')
     return tokenizer, model.eval()
 
 
-def infer(tokenizer, model, prompt, adapted):
+def infer(tokenizer, model, prompt):
     import torch
 
-    messages = [
-        {'role': 'system', 'content': INSTRUCTION if adapted else INSTRUCTION + BASE_GUIDE},
-        {'role': 'user', 'content': prompt},
-    ]
+    messages = [{'role': 'system', 'content': INSTRUCTION}, {'role': 'user', 'content': prompt}]
     inputs = tokenizer.apply_chat_template(messages, tokenize=True, return_dict=True, return_tensors='pt',
                                            enable_thinking=False, add_generation_prompt=True).to('mps')
     with torch.inference_mode():
@@ -114,48 +92,42 @@ def infer(tokenizer, model, prompt, adapted):
 
 
 def serve():
-    os.environ.update(HF_HUB_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1', HF_HUB_DISABLE_PROGRESS_BARS='1')
-    weights = snapshot()
-    adapter = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    os.environ.update(HF_HUB_DISABLE_TELEMETRY='1', HF_HUB_DISABLE_PROGRESS_BARS='1')
     loaded = None
     for line in sys.stdin:
         try:
             if loaded is None:
-                check_files(weights, adapter)
-                loaded = load(weights, adapter)
-            result = infer(*loaded, json.loads(line), adapter is not None)
+                loaded = load()
+            result = infer(*loaded, json.loads(line))
         except Exception as error:
-            result = {'error': str(error)[:500] or type(error).__name__}
+            result = {'error': f'{type(error).__name__}: {error}'[:800]}
         print(json.dumps(result), flush=True)
 
 
 class LocalModel:
     """One lazily started worker, owned by the desktop's serial job queue."""
 
+    name = f'Qwen3.5-2B + {ADAPTER}'
+    settings = dict(base=BASE_MODEL, revision=BASE_REVISION, adapter=ADAPTER, device='mps')
+
     def __init__(self):
         self.process = None
-        adapter = os.getenv('JAMIT_ADAPTER')
-        self.adapter = Path(adapter).expanduser().resolve() if adapter else None
-        mode = f'adapter: {self.adapter.name}' if self.adapter else 'base with examples · no adapter'
-        self.label = f'Qwen3.5-2B · {mode} · MPS'
 
     def generate(self, prompt):
         if self.process is None or self.process.poll() is not None:
-            check_files(snapshot(), self.adapter)
             python = ROOT / '.venv-model/bin/python'
             if not python.is_file():
                 raise RuntimeError('Set up .venv-model using requirements-model.txt. See README.')
-            args = [str(python), '-I', '-u', str(Path(__file__).resolve())]
-            if self.adapter:
-                args.append(str(self.adapter))
-            self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            self.process = subprocess.Popen([str(python), '-I', '-u', str(Path(__file__).resolve())],
+                                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         proc = self.process
         try:
             proc.stdin.write(json.dumps(prompt) + '\n')
             proc.stdin.flush()
-            if not select.select([proc.stdout], [], [], 240)[0]:
-                raise TimeoutError('Local generation exceeded four minutes.')
-            reply = json.loads(proc.stdout.readline())
+            line = proc.stdout.readline()
+            if not line:
+                raise OSError(f'worker exited with code {proc.wait()}')
+            reply = json.loads(line)
         except (OSError, ValueError) as error:
             self.close()
             raise RuntimeError(f'Local model stopped: {error}') from error

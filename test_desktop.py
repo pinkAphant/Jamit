@@ -1,9 +1,7 @@
-"""Offscreen controls and real KHR3 builds; normal tests don't need model weights."""
+"""Offscreen controls and real KHR3 builds; normal tests need no model weights or API key."""
 import os
-import tempfile
 import time
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -13,25 +11,8 @@ from PySide6.QtWidgets import QApplication
 from khr3 import read_glb
 
 from desktop import Jamit
-from local_model import LocalModel, check_files
-
-
-class Setup(unittest.TestCase):
-    def test_missing_weights(self):
-        with tempfile.TemporaryDirectory() as path:
-            with self.assertRaisesRegex(RuntimeError, 'Cache Qwen'):
-                check_files(Path(path), None)
-
-    def test_missing_adapter_cannot_fall_back_to_base(self):
-        with tempfile.TemporaryDirectory() as path, patch.dict(os.environ, JAMIT_ADAPTER=path):
-            root = Path(path)
-            for name in ('config.json', 'tokenizer.json', 'chat_template.jinja', 'model.safetensors'):
-                (root / name).touch()
-            model = LocalModel()
-            with patch('local_model.snapshot', return_value=root):
-                with self.assertRaisesRegex(RuntimeError, 'Missing local adapter'):
-                    model.generate('desk')
-            self.assertIsNone(model.process)
+from fireworks import FireworksModel
+from local_model import ROOT, LocalModel
 
 
 class Controls(unittest.TestCase):
@@ -42,7 +23,7 @@ class Controls(unittest.TestCase):
     def setUp(self):
         self.window = Jamit()
         self.addCleanup(self.window.close)
-        self.addCleanup(self.window.model.close)
+        self.addCleanup(self.window.close_models)
 
     def finish(self, timeout=30):
         window = self.window
@@ -84,7 +65,10 @@ class Controls(unittest.TestCase):
             generate.assert_called_with('Bad')
             self.assertIs(window.latest, good)
             self.assertEqual(window.editor.toPlainText(), edited)
-            self.assertIn('Build failed', window.message.text())
+            self.assertTrue(window.alert.isVisible())
+            self.assertEqual(window.alert.windowTitle(), 'Generate failed')
+            self.assertIn('unsupported statement Import', window.alert.text())
+            window.alert.close()
             with patch.object(window, 'save_file') as save:
                 window.export.trigger()
                 self.assertEqual(read_glb(save.call_args.args[1])['document'], good.document)
@@ -97,13 +81,41 @@ class Controls(unittest.TestCase):
          joint={"kind":"revolute", "parent":"Post", "rangeDeg":[0,90]}))''')
         window.compile.click()
         self.finish()
-        self.assertIn('Overlapping parts', window.message.text())
+        self.assertIn('Overlapping parts', window.windowTitle())
         joint, = window.latest.joints.values()
         for target in (joint.opened, joint.closed):
             window.joints.trigger()
             for _ in range(100):
                 window.viewer.animate()
             self.assertAlmostEqual(joint.value, target)
+
+    def test_switch_picks_the_backend_and_locks_while_generating(self):
+        window = self.window
+        self.assertFalse(hasattr(window, 'message'))
+        self.assertIsInstance(window.model, LocalModel)
+        window.switch.buttons['fireworks'].click()
+        self.assertIsInstance(window.model, FireworksModel)
+        with patch.dict(os.environ, {'FIREWORKS_API_KEY': ''}):
+            window.prompt.setText('Cube')
+            window.generate.click()
+            self.assertEqual(window.generate.text(), 'Generating…')
+            self.assertFalse(window.switch.isEnabled())
+            self.finish()
+        self.assertEqual(window.generate.text(), 'Generate')
+        self.assertTrue(window.switch.isEnabled())
+        self.assertIn('FIREWORKS_API_KEY', window.alert.text())
+        window.alert.close()
+        window.switch.buttons['local'].click()
+        self.assertIsInstance(window.model, LocalModel)
+
+    @unittest.skipIf((ROOT / '.venv-model/bin/python').is_file(), 'model environment is set up')
+    def test_local_without_model_environment_shows_the_error(self):
+        window = self.window
+        window.prompt.setText('Cube')
+        window.generate.click()
+        self.finish()
+        self.assertIsNone(window.latest)
+        self.assertIn('.venv-model', window.alert.text())
 
     def test_new_generation_does_not_replace_drafts(self):
         window = self.window
@@ -122,9 +134,9 @@ class Controls(unittest.TestCase):
         window = self.window
         window.prompt.setText('Teakwood Finer Table')
         QTest.keyClick(window.prompt, Qt.Key.Key_Return)
-        self.finish(timeout=270)
+        self.finish(timeout=3600)
         table = window.latest
-        self.assertIsNotNone(table, window.message.toolTip())
+        self.assertIsNotNone(table, window.alert.text())
         worker = window.model.process
         self.assertGreaterEqual(len(table.meshes), 5)
         self.assertAlmostEqual(float(table.low[1]), 0, places=4)
@@ -136,9 +148,21 @@ class Controls(unittest.TestCase):
         self.assertEqual(table.document, read_glb(table.data)['document'])
         window.prompt.setText('A blue cube 0.4 m on each side on the floor')
         window.generate.click()
-        self.finish(timeout=270)
+        self.finish(timeout=3600)
         self.assertIs(window.model.process, worker)
-        self.assertIsNot(window.latest, table, window.message.toolTip())
+        self.assertIsNot(window.latest, table, window.alert.text())
         self.assertEqual(len(window.latest.meshes), 1)
         for size in window.latest.high - window.latest.low:
             self.assertAlmostEqual(float(size), .4, places=4)
+
+    @unittest.skipUnless(os.getenv('JAMIT_TEST_FIREWORKS') == '1', 'requires FIREWORKS_API_KEY and network')
+    def test_real_fireworks_generation(self):
+        window = self.window
+        window.switch.buttons['fireworks'].click()
+        window.prompt.setText('A blue cube 0.4 m on each side on the floor')
+        window.generate.click()
+        self.finish(timeout=900)
+        cube = window.latest
+        self.assertIsNotNone(cube, window.alert.text())
+        self.assertEqual(cube.extras['jamit']['model'], FireworksModel.name)
+        self.assertEqual(cube.document, read_glb(cube.data)['document'])

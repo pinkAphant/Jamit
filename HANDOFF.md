@@ -5,16 +5,22 @@ See README.md for setup. `desktop.py` owns Qt controls and a serial background
 job queue, `desktop_scene.py` reads KHR3 geometry and joint frames, and
 `viewport.py` draws the scene and previews movement.
 
-Every submitted prompt goes to `LocalModel.generate` in `local_model.py`. This
-starts `.venv-model/bin/python -I` on first use, then uses JSON lines on pipes
-to reuse one Qwen3.5-2B on MPS. The worker uses the pinned local tokenizer's
-text chat template with thinking disabled and greedy decoding. No image
-processor, remote API or library search is involved. The published KHR3 wheel
+The Local | Fireworks switch in `desktop.py` picks the model for each prompt.
+Both models return `{source, tokens, truncated}` and go through `app.build`.
+
+`LocalModel` in `local_model.py` starts `.venv-model/bin/python -I` on first use,
+then uses JSON lines on pipes to reuse one Qwen3.5-2B plus the
+`pifreak/kolmo-cad-adapter` LoRA on MPS, both fetched with `snapshot_download`.
+It sends the `jamit_cad` instruction alone, as in training, with thinking
+disabled and greedy decoding up to 16,384 tokens. The published KHR3 wheel
 predates `jamit_cad`; keep the instruction and revision synchronized with
-`khr3.train`. Only base mode adds shared constructor examples. The examples
-can strongly bias the shape; this is not an evaluated or trained CAD model.
-The optional `JAMIT_ADAPTER` path must be local and compatible. Never silently
-fall back to the base when an adapter is requested.
+`khr3.train`.
+
+`FireworksModel` in `fireworks.py` posts one chat completion to
+`accounts/fireworks/models/glm-5p3-flash` with the same instruction plus the
+constructor examples in `BASE_GUIDE`, because that model was not trained on
+`jamit_cad`. It reads `FIREWORKS_API_KEY` from the environment and reports
+HTTP errors with Fireworks' own response body.
 
 `app.build` passes the returned text to the same bounded authoring path as
 manual edits. `cad_build.py` accepts literal CAD data or `cad_source.interpret`

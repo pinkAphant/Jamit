@@ -1,9 +1,11 @@
 # Jamit
 
-Jamit makes editable KHR3 CAD on an Apple silicon Mac. The desktop runs offline:
-no service account, catalog, retrieval or upload. The **Qwen3.5-2B base** is
-experimental, not a trained Jamit adapter. It can miss details, misplace parts
-or produce invalid code. Inspect the geometry and Assembly tab before using it.
+Jamit makes editable KHR3 CAD on an Apple silicon Mac. The switch above the
+prompt picks where Generate runs. **Local** runs Qwen3.5-2B with the trained
+`pifreak/kolmo-cad-adapter` LoRA on MPS. **Fireworks** sends the prompt to
+`accounts/fireworks/models/glm-5p3-flash` on Fireworks serverless, which is paid
+per token. Both allow 16,384 output tokens and end in the same KHR3 build.
+A failed request or build shows its error in a dialog.
 
 ## Mac setup
 
@@ -18,39 +20,37 @@ python3.11 -m venv .venv-model
 .venv-model/bin/python -m pip install -r requirements-model.txt
 ```
 
-Before launch, provision the complete **Qwen/Qwen3.5-2B** snapshot, revision
-`15852e8c16360a2fea060d615a32b45270f8a8fc`, in the Hugging Face cache. By default
-this is `~/.cache/huggingface/hub/models--Qwen--Qwen3.5-2B/snapshots/15852e8c16360a2fea060d615a32b45270f8a8fc/`.
-Keep the referenced blobs if copying a symlinked snapshot. `HF_HUB_CACHE` can
-point to another local hub directory. Jamit never downloads missing weights.
+The first Local prompt downloads **Qwen/Qwen3.5-2B** at revision
+`15852e8c16360a2fea060d615a32b45270f8a8fc` and the latest
+`pifreak/kolmo-cad-adapter` into the Hugging Face cache. The adapter repo is
+private, so sign in once with `.venv-model/bin/hf auth login`.
+
+For Fireworks, put `FIREWORKS_API_KEY=fw_...` in a `.env` file next to
+`Jamit.command`. The launcher loads it, and git ignores it.
 
 Double-click **Jamit.command** or run `./Jamit.command` in Terminal. The launcher
 includes Homebrew on PATH for Macs using an existing Node.js 22+ installation.
-The editor and compiler work even without the model. The first prompt starts
-the worker and loads the weights; later prompts reuse them until you quit.
-
-For an optional compatible local LoRA, install `peft` into `.venv-model` and
-launch with `JAMIT_ADAPTER=/path/to/adapter ./Jamit.command`. It needs
-`adapter_config.json` and `adapter_model.safetensors` for the pinned base.
-If explicitly configured but unavailable, generation fails. Unset the variable
-and relaunch to use the labeled base. No trained adapter is bundled.
+The editor and compiler work even without the model. The first Local prompt
+starts the worker and loads the weights; later prompts reuse them until you quit.
 
 ## Desktop controls
 
 - Drag to orbit, scroll to zoom, and click a moving body or use **Toggle joints** to preview its motion.
-- Describe a design and press **Enter** or click **Generate**. Try `Teakwood Finer Table`. Include dimensions in meters and the desired colors.
+- Pick **Local** or **Fireworks**, describe a design and press **Enter** or click **Generate**. The button reads **Generating…** until the result or its error arrives. Try `Teakwood Finer Table`. Include dimensions in meters and the desired colors.
 - Open **Tools → Python & CAD** (⌘K). Edit **Python** and use **Build Python** to recompile without inference. **Native CAD** and **Assembly** show the document and static geometry diagnostics. **Load returned Python** lets you replace an unsent draft after a background job. Failed builds keep the last good scene and export.
 - **Pile mode** stacks successive builds. Turning it off keeps the latest build.
 - **Export GLB** saves the newest artifact and its embedded KHR3 document in the authored pose.
 
-## Offline checks
+## Checks
 
 ```sh
 .venv/bin/python -m unittest -v
 JAMIT_TEST_MPS=1 .venv/bin/python -m unittest -v test_desktop.Controls.test_real_generation
+JAMIT_TEST_FIREWORKS=1 .venv/bin/python -m unittest -v test_desktop.Controls.test_real_fireworks_generation
 ```
 
-The second command runs real offline generation and needs the model setup above.
+The second command runs real Local generation and needs the model setup above.
+The third makes one paid Fireworks request and needs `FIREWORKS_API_KEY`.
 Controls are tested offscreen; these checks don't exercise OpenGL rendering.
 
 ## Legacy library and notebook (separate from the desktop)

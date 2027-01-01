@@ -7,7 +7,7 @@ import sys
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeySequence, QSurfaceFormat
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFileDialog,
+    QApplication, QButtonGroup, QDialog, QFileDialog, QFrame,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QGraphicsDropShadowEffect, QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout,
 )
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from app import build
 from cad_build import build_source
 from desktop_scene import Scene
+from fireworks import FireworksModel
 from local_model import LocalModel
 from viewport import Viewport
 
@@ -37,6 +38,38 @@ class Job(QRunnable):
             self.signals.done.emit(result, None)
 
 
+class Switch(QFrame):
+    """A small two-position switch: Local or Fireworks."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAccessibleName('Generate with')
+        self.setStyleSheet("""
+            Switch { background: white; border: 1px solid #ded9eb; border-radius: 15px; }
+            QPushButton { background: transparent; color: #4b4560; border: none; border-radius: 12px;
+                          padding: 0 12px; font-size: 13px; font-weight: 600; }
+            QPushButton:checked { background: #6742dc; color: white; }
+            QPushButton:disabled { color: #a69acb; }
+            QPushButton:checked:disabled { background: #a69acb; color: white; }
+        """)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(3, 3, 3, 3)
+        layout.setSpacing(0)
+        self.group = QButtonGroup(self)
+        self.buttons = {}
+        for key, label in (('local', 'Local'), ('fireworks', 'Fireworks')):
+            button = QPushButton(label)
+            button.setCheckable(True)
+            button.setFixedHeight(24)
+            self.group.addButton(button)
+            layout.addWidget(button)
+            self.buttons[key] = button
+        self.buttons['local'].setChecked(True)
+
+    def value(self):
+        return next(key for key, button in self.buttons.items() if button.isChecked())
+
+
 class Jamit(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -45,7 +78,7 @@ class Jamit(QMainWindow):
         self.source_model = None
         self.latest = None
         self.returned = None
-        self.model = LocalModel()
+        self.models = {'local': LocalModel(), 'fireworks': FireworksModel()}
         self.accepted_source = ''
         self.building = False
         self.pool = QThreadPool(self)
@@ -78,7 +111,7 @@ class Jamit(QMainWindow):
         self.prompt = QLineEdit(self.viewer)
         self.prompt.setMaxLength(800)
         self.prompt.setAccessibleName('Prompt')
-        self.prompt.setPlaceholderText('Describe an object to make offline')
+        self.prompt.setPlaceholderText('Describe an object')
         self.prompt.returnPressed.connect(self.submit)
         self.generate = QPushButton('Generate', self.viewer)
         self.generate.clicked.connect(self.submit)
@@ -102,12 +135,9 @@ class Jamit(QMainWindow):
         shadow.setOffset(0, 6)
         shadow.setColor(QColor(56, 34, 107, 36))
         self.prompt.setGraphicsEffect(shadow)
-        self.message = QLabel(self.viewer)
-        self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.message.setWordWrap(True)
-        self.message.setTextFormat(Qt.TextFormat.PlainText)
-        self.message.setStyleSheet('color: #342b50; background: #fffefa; border-radius: 10px; padding: 6px')
-        self.notify(self.model.label)
+        self.switch = Switch(self.viewer)
+        self.alert = QMessageBox(QMessageBox.Icon.Warning, 'Jamit', '', parent=self)
+        self.alert.setTextFormat(Qt.TextFormat.PlainText)
         file_menu = self.menuBar().addMenu('File')
         self.export = file_menu.addAction('Export GLB…', self.export_glb)
         self.export.setShortcut(QKeySequence('Ctrl+E'))
@@ -132,12 +162,20 @@ class Jamit(QMainWindow):
         top = self.viewer.height() - 94
         self.prompt.setGeometry(left, top, width - 132, 58)
         self.generate.setGeometry(left + width - 120, top, 120, 58)
-        self.message.setGeometry(left, top - 66, width, 56)
+        self.switch.setGeometry(left, top - 42, 180, 32)
 
-    def notify(self, text):
-        self.message.setText(text if len(text) <= 145 else text[:142] + '…')
-        self.message.setToolTip(text)
-        self.message.setVisible(bool(text))
+    @property
+    def model(self):
+        return self.models[self.switch.value()]
+
+    def close_models(self):
+        for model in self.models.values():
+            model.close()
+
+    def show_error(self, title, error):
+        self.alert.setWindowTitle(title)
+        self.alert.setText(str(error))
+        self.alert.open()
 
     def open_workbench(self):
         self.work.show()
@@ -180,12 +218,14 @@ class Jamit(QMainWindow):
         if self.building:
             return
         self.building = True
+        self.generating = generating
         self.submitted_editor = self.editor.toPlainText()
         self.preserve_draft = generating and self.submitted_editor != self.accepted_source
         self.prompt.setReadOnly(True)
         self.compile.setEnabled(False)
         self.generate.setEnabled(False)
-        self.notify(f'Generating locally… {self.model.label}' if generating else 'Building Python…')
+        self.switch.setEnabled(False)
+        self.generate.setText('Generating…' if generating else 'Building…')
         self.work.setWindowTitle('Building…')
         self.run_job(lambda: Scene(call()), self.build_ready)
 
@@ -194,14 +234,16 @@ class Jamit(QMainWindow):
         self.prompt.setReadOnly(False)
         self.compile.setEnabled(True)
         self.generate.setEnabled(True)
+        self.switch.setEnabled(True)
+        self.generate.setText('Generate')
         self.work.setWindowTitle('Python & CAD')
         changed = self.preserve_draft or self.editor.toPlainText() != self.submitted_editor
         if error:
             source = getattr(error, 'source', None)
             if source:
                 self.receive_source(source, error.model, changed or bool(self.submitted_editor))
-            self.notify(f'Build failed: {error}')
             self.work.setWindowTitle(f'Build failed: {str(error)[:90]}')
+            self.show_error('Generate failed' if self.generating else 'Build failed', error)
             return
         self.latest = scene
         self.viewer.add(scene)
@@ -212,13 +254,12 @@ class Jamit(QMainWindow):
         assembly = meta['assembly']
         self.report.setPlainText(json.dumps(assembly, indent=2))
         self.joints.setEnabled(any(item.scene.joints for item in self.viewer.creations))
-        status = 'Draft preserved · Load returned Python in Tools → Python & CAD' if changed else self.model.label
+        title = scene.document['name'] + ' — Jamit'
         if any(item['kind'] in ('penetration', 'sampled_penetration') for item in assembly['findings']):
-            status += ' · Overlapping parts: check Assembly'
+            title += ' · Overlapping parts: check Assembly'
         elif not assembly['complete']:
-            status += ' · Assembly check incomplete'
-        self.notify(status)
-        self.setWindowTitle(scene.document['name'] + ' — Jamit')
+            title += ' · Assembly check incomplete'
+        self.setWindowTitle(title)
 
     def receive_source(self, source, model, preserve):
         if preserve:
@@ -267,6 +308,6 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName('Jamit')
     window = Jamit()
-    app.aboutToQuit.connect(window.model.close)
+    app.aboutToQuit.connect(window.close_models)
     window.show()
     return app.exec()

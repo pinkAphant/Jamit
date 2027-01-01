@@ -6,7 +6,15 @@ from cad_build import author, build_source
 from app import build, GenerationError
 from assembly import chunks, inspect
 from desktop_scene import Scene
-from local_model import BASE_REVISION
+from fireworks import MODEL, FireworksModel
+from local_model import ADAPTER, BASE_GUIDE, BASE_REVISION, INSTRUCTION, MAX_TOKENS, LocalModel
+
+
+def stand_in(reply):
+    model = Mock()
+    model.name, model.settings = LocalModel.name, LocalModel.settings
+    model.generate.return_value = reply
+    return model
 
 
 class Generation(unittest.TestCase):
@@ -14,15 +22,15 @@ class Generation(unittest.TestCase):
         source = """cad = document("Chest", body("Case", box(1, 1, 1)),
     body("Lid", box(1, .1, 1, at=[0,.55,0]), motion="dynamic",
          joint={"parent":"Case","kind":"revolute","rangeDeg":[0,100]}))"""
-        model = Mock(label='base', adapter=None)
-        model.generate.return_value = dict(source=source, truncated=False, tokens=72)
+        model = stand_in(dict(source=source, truncated=False, tokens=72))
         data = build('Toy chest', model)
         model.generate.assert_called_once_with('Toy chest')
         self.assertEqual(read_glb(data)['document']['bodies'][1]['joint']['rangeDeg'], [0, 100])
         meta = chunks(data)[0]['scenes'][0]['extras']['jamit']
         self.assertEqual(meta['source'], source)
         self.assertEqual(meta['settings']['revision'], BASE_REVISION)
-        self.assertIsNone(meta['settings']['adapter'])
+        self.assertEqual(meta['settings']['adapter'], ADAPTER)
+        self.assertEqual(meta['settings']['tokens'], 72)
         scene = Scene(data)
         joint, = scene.joints.values()
         closed = joint.transform()
@@ -63,14 +71,24 @@ cad = document("Row", body("Row", *parts))""")
             with self.assertRaises(SourceError):author(code+'; cad={}')
 
     def test_invalid(self):
-        model = Mock(label='base', adapter=None)
+        model = stand_in(None)
         for text in ['import os', 'cad = {}', 'for i in range(300): pass', 'open("x")']:
             model.generate.return_value = dict(source=text, truncated=False, tokens=10)
             with self.assertRaises(GenerationError) as caught:
                 build('test', model)
             self.assertEqual(caught.exception.source, text)
-        model.generate.return_value = dict(source='cad = document(', truncated=True, tokens=1536)
-        with self.assertRaisesRegex(GenerationError, 'Token limit'):
+        model.generate.return_value = dict(source='cad = document(', truncated=True, tokens=MAX_TOKENS)
+        with self.assertRaisesRegex(GenerationError, f'{MAX_TOKENS}-token limit'):
             build('test', model)
+
+    def test_both_sides_use_16k_tokens_and_the_training_instruction(self):
+        self.assertEqual(MAX_TOKENS, 16384)
+        request = FireworksModel.request('A blue cube')
+        self.assertEqual(request['model'], MODEL)
+        self.assertEqual(request['max_tokens'], MAX_TOKENS)
+        self.assertEqual(request['messages'], [
+            {'role': 'system', 'content': INSTRUCTION + BASE_GUIDE},
+            {'role': 'user', 'content': 'A blue cube'},
+        ])
 
 if __name__=='__main__':unittest.main()

@@ -1,7 +1,7 @@
-"""Offline generation and the desktop application entry point."""
+"""Generation and the desktop application entry point."""
 from cad_build import build_source
 from cad_source import SourceError, unwrap
-from local_model import BASE_MODEL, BASE_REVISION
+from local_model import MAX_TOKENS
 
 
 class GenerationError(SourceError):
@@ -15,13 +15,12 @@ def build(prompt, model):
     reply = model.generate(prompt)
     source = unwrap(reply['source'])
     if reply['truncated']:
-        raise GenerationError('Token limit reached. Try a simpler design.', source, model.label)
-    settings = dict(base=BASE_MODEL, revision=BASE_REVISION, device='mps', tokens=reply['tokens'],
-                    adapter=model.adapter.name if model.adapter else None)
+        raise GenerationError(f'{model.name} reached the {MAX_TOKENS}-token limit.', source, model.name)
+    settings = dict(model.settings, tokens=reply['tokens'])
     try:
-        return build_source(source, model=model.label, settings=settings)
+        return build_source(source, model=model.name, settings=settings)
     except SourceError as error:
-        raise GenerationError(str(error), source, model.label) from error
+        raise GenerationError(str(error), source, model.name) from error
 
 
 if __name__ == '__main__':
