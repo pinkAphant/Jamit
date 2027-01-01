@@ -1,17 +1,27 @@
-"""Local asset retrieval and the desktop application entry point."""
-from functools import lru_cache
-import pprint
-
-from assembly import inspect, with_metadata
-from maker import compile_glb, make
+"""Offline generation and the desktop application entry point."""
+from cad_build import build_source
+from cad_source import SourceError, unwrap
+from local_model import BASE_MODEL, BASE_REVISION
 
 
-@lru_cache(8)
-def build(prompt):
-    doc = make(prompt)
-    data = compile_glb(doc)
-    return with_metadata(data, dict(source='cad = ' + pprint.pformat(doc, width=110, sort_dicts=False, depth=None) if len(str(doc))<30000 else 'cad = ' + repr(doc),
-                                    assembly=inspect(data, seconds=.35), model=None))
+class GenerationError(SourceError):
+    def __init__(self, message, source, model):
+        super().__init__(message)
+        self.source = source
+        self.model = model
+
+
+def build(prompt, model):
+    reply = model.generate(prompt)
+    source = unwrap(reply['source'])
+    if reply['truncated']:
+        raise GenerationError('Token limit reached. Try a simpler design.', source, model.label)
+    settings = dict(base=BASE_MODEL, revision=BASE_REVISION, device='mps', tokens=reply['tokens'],
+                    adapter=model.adapter.name if model.adapter else None)
+    try:
+        return build_source(source, model=model.label, settings=settings)
+    except SourceError as error:
+        raise GenerationError(str(error), source, model.label) from error
 
 
 if __name__ == '__main__':
