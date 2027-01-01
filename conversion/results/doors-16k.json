@@ -1,0 +1,19 @@
+{
+  "parent": "20261231-234943",
+  "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+  "steps": 63,
+  "examples": {
+    "vision_python": 168,
+    "python": 84
+  },
+  "max_length": 16384,
+  "nf4": false,
+  "lr": 1e-05,
+  "seed": 97,
+  "peak_mib": 6907.28759765625,
+  "model": "Qwen/Qwen3.5-2B",
+  "groups": 84,
+  "tokens": 870016,
+  "longest": 14672,
+  "adapter_sha256": "2452a9e0788991b7453616c5935637ccfcdeea8dedf7275f056e417f66234edd"
+}

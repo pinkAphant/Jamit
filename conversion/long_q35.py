@@ -23,13 +23,19 @@ DATA = ROOT / 'clean'
 
 
 def encode(proc, row):
-    messages = trainer['messages'](DATA, row)
+    if 'messages' in row:
+        messages = [{'role': m['role'], 'content': [{'type':'text','text':m['content']}]}
+                    for m in row['messages'][:2]]
+    else:
+        messages = trainer['messages'](DATA, row)
     prefix = trainer['apply_chat'](proc, messages, True)['input_ids']
     messages.append({'role': 'assistant', 'content': [{'type': 'text', 'text': row['target']}]})
     batch = trainer['apply_chat'](proc, messages, False)
     n = prefix.size(1)
     if not torch.equal(prefix, batch['input_ids'][:, :n]) or n >= batch['input_ids'].size(1):
         raise ValueError('Invalid assistant boundary')
+    if 'messages' in row and batch['input_ids'].size(1) != row['tokens']:
+        raise ValueError('Compact task was built with a different chat template')
     return batch, n
 
 
@@ -54,7 +60,21 @@ def fused():
         yield
 
 
-def train_doors(proc, model, params, rows, args):
+def compact_rows():
+    folder = ROOT/'c12-parts'
+    valid = {r['group'] for r in trainer['load'](DATA,'valid')}
+    rows = trainer['load'](folder,'train')
+    allowed = {r['group'] for r in trainer['load'](DATA,'train')}
+    for row in rows:
+        if row['group'] in valid or row['group'] not in allowed:
+            raise ValueError('Unknown or held-out group')
+        if [m['role'] for m in row['messages']] != ['system','user','assistant']:
+            raise ValueError('Expected a three-message task')
+        row.update(target=row['messages'][2]['content'],photo=None)
+    return rows
+
+
+def door_rows(rows):
     valid = {r['group'] for r in trainer['load'](DATA,'valid')}
     selected = []
     for r in rows:
@@ -68,15 +88,27 @@ def train_doors(proc, model, params, rows, args):
         if r['group'] in valid:
             raise ValueError('Validation leak')
         selected.append(r)
+    return selected
+
+
+def train_epoch(proc, model, params, selected, args):
     if not selected:
-        raise ValueError('No doors')
+        raise ValueError('No training rows')
     random.Random(97).shuffle(selected)
-    run = ROOT/'local-q35'/time.strftime('doors-%Y%m%d-%H%M%S')
+    mode = 'c12' if args.c12_from else 'doors'
+    run = ROOT/'local-q35'/time.strftime(mode+'-%Y%m%d-%H%M%S')
     run.mkdir()
     print('run',run,len(selected),'rows',len(set(r['group'] for r in selected)),'groups')
     opt = torch.optim.AdamW(params,lr=1e-5,foreach=False)
     # Put the largest inputs first while the allocator is still fresh.
-    selected.sort(key=lambda r: -len(r['target'])//4000)
+    if args.c12_from:
+        # Mix small and large tasks across updates, keeping the longest input first.
+        longest = max(range(len(selected)),key=lambda i:selected[i]['tokens'])
+        selected[0],selected[longest] = selected[longest],selected[0]
+        if args.c12_steps:
+            selected = selected[:4*args.c12_steps]
+    else:
+        selected.sort(key=lambda r: -len(r['target'])//4000)
     counts = Counter()
     steps = 0
     with fused(), (run/'rows.jsonl').open('w',encoding='utf8') as log:
@@ -114,7 +146,7 @@ def train_doors(proc, model, params, rows, args):
     dest = run/'kolmo-adapter'
     model.save_pretrained(dest)
     proc.save_pretrained(dest)
-    report = dict(parent=str(args.doors_from),revision=revision,steps=steps,examples=counts,
+    report = dict(mode=mode,parent=str((args.doors_from or args.c12_from).resolve()),revision=revision,steps=steps,examples=counts,
                   max_length=args.max_length,nf4=args.nf4,lr=1e-5,seed=97,peak_mib=torch.cuda.max_memory_allocated()/2**20)
     (dest/'run.json').write_text(json.dumps(report,indent=2))
     print('Completed',dest)
@@ -124,8 +156,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--max-length', type=int, default=16384)
     parser.add_argument('--doors-from',type=Path,help='Continue a local adapter on one epoch of hinged doors')
+    parser.add_argument('--c12-from',type=Path,help='Train the separate compact JSON tasks')
+    parser.add_argument('--c12-steps',type=int)
     parser.add_argument('--nf4',action='store_true')
     args = parser.parse_args()
+    if args.doors_from and args.c12_from:
+        parser.error('Choose one training format')
+    if args.c12_steps is not None and (args.c12_steps < 1 or not args.c12_from):
+        parser.error('--c12-steps needs --c12-from and a positive step count')
     torch.cuda.set_per_process_memory_fraction(0.78)
     torch.manual_seed(97)
     if args.nf4:
@@ -143,9 +181,9 @@ def main():
         proc, base, name = load(torch.bfloat16, {'': 0})
     cfg = trainer['lora_config']()
     cfg.lora_dropout = 0.05
-    if args.doors_from:
+    if args.doors_from or args.c12_from:
         from peft import PeftModel
-        model = PeftModel.from_pretrained(base,str(args.doors_from.resolve()),is_trainable=True)
+        model = PeftModel.from_pretrained(base,str((args.doors_from or args.c12_from).resolve()),is_trainable=True)
     else:
         model = get_peft_model(base, cfg)
     for layer in base.model.language_model.layers:
@@ -161,9 +199,11 @@ def main():
     model.train()
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=5e-5)
+    if args.c12_from:
+        return train_epoch(proc,model,params,compact_rows(),args)
     rows = trainer['load'](DATA, 'train')
     if args.doors_from:
-        return train_doors(proc,model,params,rows,args)
+        return train_epoch(proc,model,params,door_rows(rows),args)
     row = next(r for r in rows if r['task']=='vision_python' and
                'commercial_four_wing_revolving_door' in r['target'])
     batch, n = encode(proc, row)

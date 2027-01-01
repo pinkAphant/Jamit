@@ -1,0 +1,12 @@
+{
+  "model": "Qwen/Qwen3.5-2B",
+  "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+  "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+  "real_tokens": 14672,
+  "stress_tokens": 16384,
+  "loss": 0.7257120598145131,
+  "grad_norm": 17.567663192749023,
+  "seconds": 8.796999999787658,
+  "peak_allocated_mib": 8958.193359375,
+  "peak_reserved_mib": 9578.0
+}

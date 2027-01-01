@@ -118,3 +118,15 @@ From the same environment, compare held-out likelihood and generated geometry in
     & $python conversion/eval_q35.py $RUN --adapter-only --door-only --limit 4096
 
 Likelihood uses teacher forcing. The generation check measures one held-out design and writes raw outputs, compilation results, dimensions and joint comparisons. Keep generated data, adapter weights and per-machine logs outside Git.
+
+### Compact JSON continuation and audit
+
+Use the local pilot environment and the cached model configured above. These helpers run offline with HF_HUB_OFFLINE set to 1.
+
+    & $python conversion/check_compact.py
+    & $python conversion/replay_q35.py exports/catalog/local-q35/20261231-234943
+    python conversion/local_q35.py --c12-from exports/catalog/local-q35/20261231-234943/kolmo-adapter --c12-steps 1
+
+The first command verifies every training chat boundary and exact token count. The second reconstructs the original pilot shuffle and compares totals to the run receipt. The third starts a separate JSON adapter experiment. Omit --c12-steps for all 2,700 training chats. Keep this checkpoint separate from the Python-output adapter used in the door evaluation.
+
+Tracked [results](results) include the per-skin and per-split counts, the initial synthetic stress probe, the completed door continuation and the held-out teacher-forcing comparison. The probe preceded the fix for retained attention tensors. The new adapter saw 870,016 tokens and 84 training designs. Mean answer negative log likelihood decreased on all eight held-out hinged designs, across eight text and sixteen image prompts. The three prompts per design share a target. This metric measures token prediction given the reference prefix. Generated geometry requires separate checks.

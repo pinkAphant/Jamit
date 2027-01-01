@@ -14,11 +14,15 @@ mode = parser.add_mutually_exclusive_group()
 mode.add_argument('--probe-16k', action='store_true', help='Stress-test 16384 tokens without saving weights')
 mode.add_argument('--doors-from', type=Path, help='Continue this adapter for one epoch on hinged doors')
 mode.add_argument('--c12-data', action='store_true', help='Build 16K C12 JSON tasks and token tables offline')
+mode.add_argument('--c12-from',type=Path,help='Continue an adapter on compact C12 JSON tasks')
+parser.add_argument('--c12-steps',type=int,help='Cap compact training updates (default one epoch)')
 parser.add_argument('--nf4', action='store_true', help='Quantize the frozen base for the long-context path')
 args = parser.parse_args()
-if args.nf4 and not (args.probe_16k or args.doors_from):
-    parser.error('--nf4 needs --probe-16k or --doors-from')
-if (args.check or args.steps != 32) and (args.probe_16k or args.doors_from or args.c12_data):
+if args.c12_steps is not None and (not args.c12_from or args.c12_steps < 1):
+    parser.error('--c12-steps needs --c12-from and a positive count')
+if args.nf4 and not (args.probe_16k or args.doors_from or args.c12_from):
+    parser.error('--nf4 needs --probe-16k, --doors-from or --c12-from')
+if (args.check or args.steps != 32) and (args.probe_16k or args.doors_from or args.c12_from or args.c12_data):
     parser.error('--check and --steps apply only to the original pilot')
 if args.steps < 1:
     parser.error('--steps must be positive')
@@ -40,7 +44,7 @@ env.pop('PYTHONPATH',None)
 env.setdefault('TRITON_HOME', str(work))
 env.setdefault('TRITON_CACHE_DIR', str(work/'triton-cache'))
 env.setdefault('TORCHINDUCTOR_CACHE_DIR', str(work/'inductor-cache'))
-if args.probe_16k or args.doors_from or args.c12_data:
+if args.probe_16k or args.doors_from or args.c12_from or args.c12_data:
     env.update(HF_HUB_OFFLINE='1',MAX_LENGTH='16384')
     if args.c12_data:
         for script in ['c12_tasks.py','c12_lengths.py']:
@@ -49,6 +53,10 @@ if args.probe_16k or args.doors_from or args.c12_data:
         command = [python,home/'conversion/long_q35.py']
         if args.doors_from:
             command.extend(['--doors-from',args.doors_from.resolve(strict=True)])
+        if args.c12_from:
+            command.extend(['--c12-from',args.c12_from.resolve(strict=True)])
+            if args.c12_steps:
+                command.extend(['--c12-steps',str(args.c12_steps)])
         if args.nf4:
             command.append('--nf4')
         subprocess.run(command,env=env,check=True)

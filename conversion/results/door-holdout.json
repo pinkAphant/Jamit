@@ -1,0 +1,186 @@
+{
+  "mean_nll": {
+    "python": {
+      "rows": 8,
+      "improved": 8,
+      "initial": 0.19528529840776593,
+      "continued": 0.10820481517104284
+    },
+    "vision_python": {
+      "rows": 16,
+      "improved": 16,
+      "initial": 0.2046211727336344,
+      "continued": 0.11096675564668791
+    }
+  },
+  "rows": [
+    {
+      "group": "878c61f827bbd9d6c97b271e91da2af11ca18210d0cd02fdf52a87d6614bb087",
+      "task": "python",
+      "tokens": 3168,
+      "initial": 0.12543081871299733,
+      "continued": 0.07932501727073675
+    },
+    {
+      "group": "878c61f827bbd9d6c97b271e91da2af11ca18210d0cd02fdf52a87d6614bb087",
+      "task": "vision_python",
+      "tokens": 3168,
+      "initial": 0.13228218586329898,
+      "continued": 0.08046823140279175
+    },
+    {
+      "group": "878c61f827bbd9d6c97b271e91da2af11ca18210d0cd02fdf52a87d6614bb087",
+      "task": "vision_python",
+      "tokens": 3168,
+      "initial": 0.13105433805601088,
+      "continued": 0.07936907705459247
+    },
+    {
+      "group": "c22115d4762fab57a289af82c04e5e530597046151572796a73b81ad0ca94f46",
+      "task": "python",
+      "tokens": 1890,
+      "initial": 0.2744984283649101,
+      "continued": 0.08826997472495629
+    },
+    {
+      "group": "c22115d4762fab57a289af82c04e5e530597046151572796a73b81ad0ca94f46",
+      "task": "vision_python",
+      "tokens": 1890,
+      "initial": 0.28917944771902904,
+      "continued": 0.08635474017688206
+    },
+    {
+      "group": "c22115d4762fab57a289af82c04e5e530597046151572796a73b81ad0ca94f46",
+      "task": "vision_python",
+      "tokens": 1890,
+      "initial": 0.289071885870878,
+      "continued": 0.08321352875421918
+    },
+    {
+      "group": "8b25db784adafa552ecb3c879acf8bc969302e2c9f17f3b26a5a6763a72e13d4",
+      "task": "python",
+      "tokens": 4024,
+      "initial": 0.16240990783201778,
+      "continued": 0.0761025170590721
+    },
+    {
+      "group": "8b25db784adafa552ecb3c879acf8bc969302e2c9f17f3b26a5a6763a72e13d4",
+      "task": "vision_python",
+      "tokens": 4024,
+      "initial": 0.16729461623769565,
+      "continued": 0.0760498120901287
+    },
+    {
+      "group": "8b25db784adafa552ecb3c879acf8bc969302e2c9f17f3b26a5a6763a72e13d4",
+      "task": "vision_python",
+      "tokens": 4024,
+      "initial": 0.16599144472205496,
+      "continued": 0.07605191147091213
+    },
+    {
+      "group": "fc5c7aaecaa2bf51fd66bae479c8bbc366e369de8d7c69650c95f7d767ccb68d",
+      "task": "python",
+      "tokens": 3924,
+      "initial": 0.15551937214503772,
+      "continued": 0.04454195833584651
+    },
+    {
+      "group": "fc5c7aaecaa2bf51fd66bae479c8bbc366e369de8d7c69650c95f7d767ccb68d",
+      "task": "vision_python",
+      "tokens": 3924,
+      "initial": 0.16071777768641005,
+      "continued": 0.0451350333699187
+    },
+    {
+      "group": "fc5c7aaecaa2bf51fd66bae479c8bbc366e369de8d7c69650c95f7d767ccb68d",
+      "task": "vision_python",
+      "tokens": 3924,
+      "initial": 0.15969465652819642,
+      "continued": 0.045746568182114575
+    },
+    {
+      "group": "372230e42f894b24e5e3699bd1c99e5a03c3791129593908ec6c3ca31aa27277",
+      "task": "python",
+      "tokens": 7512,
+      "initial": 0.10582886921591714,
+      "continued": 0.0546464045630711
+    },
+    {
+      "group": "372230e42f894b24e5e3699bd1c99e5a03c3791129593908ec6c3ca31aa27277",
+      "task": "vision_python",
+      "tokens": 7512,
+      "initial": 0.11157824372740612,
+      "continued": 0.057809372520569786
+    },
+    {
+      "group": "372230e42f894b24e5e3699bd1c99e5a03c3791129593908ec6c3ca31aa27277",
+      "task": "vision_python",
+      "tokens": 7512,
+      "initial": 0.11100938478428495,
+      "continued": 0.05868964052148992
+    },
+    {
+      "group": "2d438fb4df86cc6eb3afed7daf5edfdf4a41c52a4b51fdb2b07675039777d4fd",
+      "task": "python",
+      "tokens": 3187,
+      "initial": 0.12497129880539444,
+      "continued": 0.07721771899509429
+    },
+    {
+      "group": "2d438fb4df86cc6eb3afed7daf5edfdf4a41c52a4b51fdb2b07675039777d4fd",
+      "task": "vision_python",
+      "tokens": 3187,
+      "initial": 0.12890423132310636,
+      "continued": 0.07904559025966647
+    },
+    {
+      "group": "2d438fb4df86cc6eb3afed7daf5edfdf4a41c52a4b51fdb2b07675039777d4fd",
+      "task": "vision_python",
+      "tokens": 3187,
+      "initial": 0.1280426781070496,
+      "continued": 0.07814652911916459
+    },
+    {
+      "group": "4422fe22511cc4dbd3e5a83ffe6c00869759fac38d3a9dbd9a906c9b6edd5ebb",
+      "task": "python",
+      "tokens": 1398,
+      "initial": 0.18019577020909824,
+      "continued": 0.056698207179875844
+    },
+    {
+      "group": "4422fe22511cc4dbd3e5a83ffe6c00869759fac38d3a9dbd9a906c9b6edd5ebb",
+      "task": "vision_python",
+      "tokens": 1398,
+      "initial": 0.20080570158187583,
+      "continued": 0.06208619518000339
+    },
+    {
+      "group": "4422fe22511cc4dbd3e5a83ffe6c00869759fac38d3a9dbd9a906c9b6edd5ebb",
+      "task": "vision_python",
+      "tokens": 1398,
+      "initial": 0.19975551583395154,
+      "continued": 0.06389559283106454
+    },
+    {
+      "group": "945875e835befd3a3374c823ee084ba7731c9f32e19016adecb615569a2a9f74",
+      "task": "python",
+      "tokens": 694,
+      "initial": 0.43342792197675456,
+      "continued": 0.3888367232396898
+    },
+    {
+      "group": "945875e835befd3a3374c823ee084ba7731c9f32e19016adecb615569a2a9f74",
+      "task": "vision_python",
+      "tokens": 694,
+      "initial": 0.4498092695340643,
+      "continued": 0.39942066676334964
+    },
+    {
+      "group": "945875e835befd3a3374c823ee084ba7731c9f32e19016adecb615569a2a9f74",
+      "task": "vision_python",
+      "tokens": 694,
+      "initial": 0.4487473861628376,
+      "continued": 0.4039856006501387
+    }
+  ]
+}

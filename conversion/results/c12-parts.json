@@ -1,0 +1,20 @@
+{
+  "train": {
+    "assets": 1954,
+    "whole": 1899,
+    "tokens": 6788649,
+    "max_length": 16383,
+    "joint": 528,
+    "segmented_assets": 55,
+    "part": 273
+  },
+  "valid": {
+    "assets": 218,
+    "whole": 212,
+    "tokens": 627246,
+    "max_length": 15959,
+    "joint": 74,
+    "segmented_assets": 6,
+    "part": 29
+  }
+}
