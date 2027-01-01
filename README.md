@@ -1,9 +1,10 @@
 # Jamit
 
-Jamit makes editable KHR3 CAD on an Apple silicon Mac. The desktop runs offline:
-no service account, catalog, retrieval or upload. The **Qwen3.5-2B base** is
-experimental, not a trained Jamit adapter. It can miss details, misplace parts
-or produce invalid code. Inspect the geometry and Assembly tab before using it.
+Jamit makes editable KHR3 CAD on an Apple silicon Mac. Generate defaults to the
+local **Qwen3.5-2B base**, which is experimental, not a trained Jamit adapter.
+It can miss details, misplace parts or produce invalid code. A **Fireworks**
+switch sends the same prompt to Fireworks.ai with `max_tokens` 16000. Inspect
+the geometry and Assembly tab before using either path.
 
 ## Mac setup
 
@@ -39,6 +40,7 @@ and relaunch to use the labeled base. No trained adapter is bundled.
 
 - Drag to orbit, scroll to zoom, and click a moving body or use **Toggle joints** to preview its motion.
 - Describe a design and press **Enter** or click **Generate**. Try `Teakwood Finer Table`. Include dimensions in meters and the desired colors.
+- The **Local / Fireworks** switch chooses the generator. Local stays offline. Fireworks needs `FIREWORKS_API_KEY` in the environment or a gitignored `.env` next to the launcher. Hosted calls always send `max_tokens` 16000.
 - Open **Tools → Python & CAD** (⌘K). Edit **Python** and use **Build Python** to recompile without inference. **Native CAD** and **Assembly** show the document and static geometry diagnostics. **Load returned Python** lets you replace an unsent draft after a background job. Failed builds keep the last good scene and export.
 - **Pile mode** stacks successive builds. Turning it off keeps the latest build.
 - **Export GLB** saves the newest artifact and its embedded KHR3 document in the authored pose.

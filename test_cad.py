@@ -1,11 +1,12 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from khr3 import body, box, compile_glb, document, read_glb, solid, SOLID_KINDS
 from cad_source import SOLID_FIELDS, SourceError
 from cad_build import author, build_source
 from app import build, GenerationError
 from assembly import chunks, inspect
 from desktop_scene import Scene
+from fireworks_api import MAX_TOKENS, Problem, generate
 from local_model import BASE_REVISION
 
 
@@ -72,5 +73,22 @@ cad = document("Row", body("Row", *parts))""")
         model.generate.return_value = dict(source='cad = document(', truncated=True, tokens=1536)
         with self.assertRaisesRegex(GenerationError, 'Token limit'):
             build('test', model)
+
+    @patch('fireworks_api.call')
+    def test_fireworks_request_uses_16000_tokens(self, call):
+        source = 'cad = document("Cube", body("Base", box(1, 1, 1)))'
+        call.return_value = {'choices': [{'message': {'content': source}}]}
+        data = generate('Cube', 'accounts/fireworks/models/glm-5p3-flash')
+        request = call.call_args.args[1]
+        self.assertEqual(request['max_tokens'], MAX_TOKENS)
+        self.assertEqual(MAX_TOKENS, 16000)
+        self.assertEqual(request['model'], 'accounts/fireworks/models/glm-5p3-flash')
+        self.assertEqual(read_glb(data)['document']['name'], 'Cube')
+        self.assertEqual(chunks(data)[0]['scenes'][0]['extras']['jamit']['settings']['max_tokens'], 16000)
+
+    @patch.dict('os.environ', FIREWORKS_API_KEY='')
+    def test_fireworks_missing_key(self):
+        with self.assertRaisesRegex(Problem, 'FIREWORKS_API_KEY'):
+            generate('Cube')
 
 if __name__=='__main__':unittest.main()

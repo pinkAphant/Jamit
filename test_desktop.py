@@ -12,6 +12,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from khr3 import read_glb
 
+from cad_build import build_source
 from desktop import Jamit
 from local_model import LocalModel, check_files
 
@@ -104,6 +105,28 @@ class Controls(unittest.TestCase):
             for _ in range(100):
                 window.viewer.animate()
             self.assertAlmostEqual(joint.value, target)
+
+    def test_backend_switch_routes_generate(self):
+        window = self.window
+        cube = 'cad = document("Cube", body("Base", box(1, 1, 1)))'
+        self.assertEqual(window.backend.currentData(), 'local')
+        self.assertTrue(window.fireworks_model.isHidden())
+        with patch.object(window.model, 'generate', return_value=dict(source=cube, tokens=20, truncated=False)) as local:
+            window.prompt.setText('Cube')
+            window.generate.click()
+            self.finish()
+            local.assert_called_once_with('Cube')
+        window.backend.setCurrentIndex(window.backend.findData('fireworks'))
+        self.assertFalse(window.fireworks_model.isHidden())
+        hosted = cube.replace('Cube', 'Hosted')
+        with patch('desktop.generate', return_value=build_source(hosted, model='fireworks')) as remote:
+            window.prompt.setText('Hosted cube')
+            QTest.keyClick(window.prompt, Qt.Key.Key_Return)
+            self.finish()
+            remote.assert_called_once_with('Hosted cube', window.fireworks_model.text())
+        self.assertEqual(window.latest.document['name'], 'Hosted')
+        window.backend.setCurrentIndex(window.backend.findData('local'))
+        self.assertTrue(window.fireworks_model.isHidden())
 
     def test_new_generation_does_not_replace_drafts(self):
         window = self.window
