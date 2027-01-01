@@ -1,4 +1,5 @@
 """Local, text-only Qwen inference with the trained Jamit adapter. The model process never evaluates its output."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,11 @@ import sys
 
 BASE_MODEL = 'Qwen/Qwen3.5-2B'
 BASE_REVISION = '15852e8c16360a2fea060d615a32b45270f8a8fc'
-ADAPTER = 'pifreak/kolmo-cad-adapter'
+ADAPTER = 'pifreak/jamit-c12-qwen35-2b-short32'
+ADAPTER_REVISION = '76f4b274d6c82f2ebfc689359a1087f501d01893'
+ADAPTER_HASH = '4f74cd08c2a7a24cdcef245d76d2b18ef81561645a3c2419868427211f362a06'
+C12_SYSTEM = 'Output only the requested JSON value. Preserve dimensions, materials and joint frames.'
+SUFFIX = ' Return KHR3 CAD JSON at path [] using SI meters.'
 MAX_TOKENS = 16384
 ROOT = Path(__file__).resolve().parent
 
@@ -22,9 +27,7 @@ INSTRUCTION = (
     'real-scale dimensions in meters, +Y up, front +Z and floor Y=0. End with '
     'cad = document("Name", *bodies).'
 )
-# Constructor examples for a model that was not trained on jamit_cad (the hosted
-# Fireworks model). The adapter was trained on INSTRUCTION alone, so Local sends
-# INSTRUCTION alone.
+# The hosted base model still uses the constructor task.
 BASE_GUIDE = """
 Choose the shape, dimensions and material for the requested object. Model boxes at their centers. First assign each dimension and hex color to a variable. Here are example patterns. Replace ... with numbers and hex colors; change parts and choose an informative document name.
 Example for a table or bench with four legs:
@@ -61,6 +64,32 @@ Use only the parts the user needs. Use exactly one body for a cube. No comments.
 """
 
 
+def c12_messages(prompt):
+    brief = prompt.strip().removesuffix(SUFFIX)
+    if not brief.lower().startswith("model "):
+        brief = "Model " + brief
+    if not brief.endswith(" as editable CAD."):
+        brief = brief.rstrip(".") + " as editable CAD."
+    return [{"role": "system", "content": C12_SYSTEM}, {"role": "user", "content": brief + SUFFIX}]
+
+
+def editor_source(raw):
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("Duplicate CAD field")
+        return dict(pairs)
+    doc = json.loads(raw, object_pairs_hook=unique)
+    json.dumps(doc, allow_nan=False)
+    if not isinstance(doc, dict) or not doc.get("bodies"):
+        raise ValueError("Expected a whole KHR3 CAD document")
+    return "cad = " + repr(doc)
+
+
+def verify_adapter(folder):
+    if hashlib.sha256((Path(folder)/"adapter_model.safetensors").read_bytes()).hexdigest() != ADAPTER_HASH:
+        raise ValueError("Short32 weight checksum mismatch")
+
+
 def load():
     import torch
     import transformers as tf
@@ -70,10 +99,11 @@ def load():
     if not torch.backends.mps.is_available():
         raise RuntimeError('Local generation requires Apple MPS. Check the PyTorch setup in README.')
     weights = snapshot_download(BASE_MODEL, revision=BASE_REVISION)
-    adapter = snapshot_download(ADAPTER)
+    adapter = snapshot_download(ADAPTER, revision=ADAPTER_REVISION)
+    verify_adapter(adapter)
     tokenizer = tf.AutoTokenizer.from_pretrained(weights)
-    cls = getattr(tf, 'AutoModelForMultimodalLM', None) or tf.AutoModelForImageTextToText
-    model = cls.from_pretrained(weights, dtype=torch.bfloat16, attn_implementation='sdpa').to('mps')
+    cls = tf.Qwen3_5ForConditionalGeneration
+    model = cls.from_pretrained(weights, dtype=torch.bfloat16, attn_implementation='sdpa', use_kernels=False).to('mps')
     model = PeftModel.from_pretrained(model, adapter).to('mps')
     return tokenizer, model.eval()
 
@@ -81,13 +111,13 @@ def load():
 def infer(tokenizer, model, prompt):
     import torch
 
-    messages = [{'role': 'system', 'content': INSTRUCTION}, {'role': 'user', 'content': prompt}]
+    messages = c12_messages(prompt)
     inputs = tokenizer.apply_chat_template(messages, tokenize=True, return_dict=True, return_tensors='pt',
                                            enable_thinking=False, add_generation_prompt=True).to('mps')
     with torch.inference_mode():
         output = model.generate(**inputs, max_new_tokens=MAX_TOKENS, do_sample=False)
     tokens = output[0, inputs['input_ids'].shape[1]:].tolist()
-    return dict(source=tokenizer.decode(tokens, skip_special_tokens=True), tokens=len(tokens),
+    return dict(source=tokenizer.decode(tokens, skip_special_tokens=True), format="c12-json", tokens=len(tokens),
                 truncated=len(tokens) >= MAX_TOKENS and tokens[-1] != tokenizer.eos_token_id)
 
 
@@ -108,7 +138,7 @@ class LocalModel:
     """One lazily started worker, owned by the desktop's serial job queue."""
 
     name = f'Qwen3.5-2B + {ADAPTER}'
-    settings = dict(base=BASE_MODEL, revision=BASE_REVISION, adapter=ADAPTER, device='mps')
+    settings = dict(base=BASE_MODEL, revision=BASE_REVISION, adapter=ADAPTER, adapter_revision=ADAPTER_REVISION, device='mps')
 
     def __init__(self):
         self.process = None

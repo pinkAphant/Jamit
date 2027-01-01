@@ -2,12 +2,21 @@
 
 Jamit makes editable KHR3 CAD on an Apple silicon Mac. The switch above the
 prompt picks where Generate runs. **Local** runs Qwen3.5-2B with the trained
-`pifreak/kolmo-cad-adapter` LoRA on MPS. **Fireworks** sends the prompt to
+`pifreak/jamit-c12-qwen35-2b-short32` LoRA on MPS. **Fireworks** sends the prompt to
 `accounts/fireworks/models/glm-5p3-flash` on Fireworks serverless, which is paid
 per token. Both allow 16,384 output tokens and end in the same KHR3 build.
 A failed request or build shows its error in a dialog.
 
 ## Mac setup
+
+Run `zsh Start-Short32.command` from Jamit on Apple silicon. It installs the desktop and
+model dependencies, checks Hub access, and tests the actual Local path with a door.
+The test writes a successful build to `exports/mac-short32/door.glb`. Compilation
+alone does not certify the dimensions. Local prompts use the C12 whole-document
+JSON contract. Jamit converts valid output to an editable Python dictionary
+assignment. The hosted model keeps its constructor prompt.
+
+Manual setup follows.
 
 Use an OpenGL 4.1 desktop, Apple MPS with bfloat16 support and Python 3.11.
 The desktop and inference environments are separate, so an existing desktop
@@ -21,8 +30,8 @@ python3.11 -m venv .venv-model
 ```
 
 The first Local prompt downloads **Qwen/Qwen3.5-2B** at revision
-`15852e8c16360a2fea060d615a32b45270f8a8fc` and the latest
-`pifreak/kolmo-cad-adapter` into the Hugging Face cache. The adapter repo is
+`15852e8c16360a2fea060d615a32b45270f8a8fc` and revision `76f4b274d6c82f2ebfc689359a1087f501d01893` of
+`pifreak/jamit-c12-qwen35-2b-short32` into the Hugging Face cache. The adapter repo is
 private, so sign in once with `.venv-model/bin/hf auth login`.
 
 For Fireworks, put `FIREWORKS_API_KEY=fw_...` in a `.env` file next to
