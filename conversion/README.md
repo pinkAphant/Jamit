@@ -1,0 +1,36 @@
+# CubicWave to KHR3
+
+Run from the Jamit root with sibling CubicWave, AI, khr3 and khr3-dataset directories. Build the KHR3 workspaces first. Use the local trusted sources only. Program tracing and Blender export execute Python. The AST screen catches some accidental I/O and runaway loops but offers no security isolation.
+
+Use a fresh exports/catalog directory for a clean build. Incremental passes must keep previous *checked.jsonl files and give new passes distinct output names. Stop if any command fails.
+
+    python conversion/inventory.py
+    ../CubicWave/.venv-train-cu128/Scripts/python conversion/trace_catalog.py
+    node conversion/validate.mjs pending checked
+    python conversion/cabins.py
+    node conversion/validate.mjs cabins cabinchecked
+    ../CubicWave/.venv-sand3d/Scripts/python conversion/native.py 0 1
+    node conversion/meshes.mjs
+    python conversion/existing.py
+    node conversion/validate.mjs existing existingcheck
+    python conversion/rebuild.py
+    node conversion/validate.mjs rebuilds replacements
+    python conversion/bounds.py
+    python conversion/report.py --pack
+    python conversion/integrity.py
+    python conversion/kaggle.py
+
+Use Python with NumPy and Pillow for bounds.py. For parallel Blender runs use worker indices 0 through N-1 and the same worker count N. Keep the checked file set fixed until all workers finish.
+
+## Reading the local results
+
+- index.jsonl maps each ID to glb/<sha256>.glb. Multiple IDs may share one program. The C12 count includes paired training IDs, c12_ prefixes and embedded _c12_ names.
+- cad means the CAD compiler and embedded document round trip passed. Four cabin documents were built from incomplete sketches and carry reauthored_cabin. Check approximations before using geometry as a reference.
+- native means a mesh export from the Sand3D Blender environment. prior means a previously generated, validated GLB matched by exact stem. Neither enters the Python CAD corpus.
+- rebuild labels original, block-style interpretations of incomplete work orders. verified.jsonl contains measured bounds, triangle counts and joint counts for those assets. The dimensions are ordered width, depth, height in millimetres. The rebuilds are simplified and omit fine detail. Other assets did not receive those extra checks.
+- failed.jsonl retains failed source variants even when an alternate asset covers the ID. unresolved.jsonl records gaps. existingcheck.jsonl covers the previous train, validation, bridge, lowered and converted CAD inputs. These groups overlap.
+- report.json and integrity.json here are snapshots. The local results include editable.jsonl.gz, catalog-kaggle.zip and Catalog.ipynb. The standalone supervised split groups identical body JSON. Names supply the prompts. Related variants may cross splits. Keep the separate C12 training archive independent to avoid data leakage.
+
+Jamit uses the catalog automatically when present. Set JAMIT_DATA to use a specific JSONL library. Run run_gradio.ps1 in the local Windows layout. The optional vision model and retrieval weights live under AI. The training and python_data directories preserve the scripts used from AI/kolmo-lab and AI/khr3-conversion respectively. Run copies from those locations with the local inputs. The earlier two failures described in python_data were fixed by the notch repair in validate.mjs.
+
+This validates file structure and geometry presence. Visual similarity, gameplay, collision accuracy and joint dynamics need separate review. Sand3D follower linkage is preserved as metadata and requires consumer support.

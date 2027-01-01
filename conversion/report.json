@@ -1,0 +1,39 @@
+{
+  "wishlist": {
+    "total": 4099,
+    "missing": 0,
+    "rebuild": 66,
+    "cad": 3799,
+    "native": 234
+  },
+  "c12": {
+    "total": 3292,
+    "missing": 0,
+    "cad": 3242,
+    "native": 50
+  },
+  "c12_pair_ids": {
+    "total": 2755,
+    "missing": 0,
+    "cad": 2755
+  },
+  "all": {
+    "total": 11576,
+    "missing": 0,
+    "native": 1099,
+    "cad": 10407,
+    "rebuild": 66,
+    "prior": 4
+  },
+  "variants": 13015,
+  "failed_variants": 88,
+  "existing": 6583,
+  "existing_errors": 0,
+  "mesh_checks": 6498,
+  "mesh_errors": 0,
+  "approximate": 26,
+  "repairs": [
+    "lowered/vice_jukebox_neon",
+    "lowered/mirror_wall_arched_brass"
+  ]
+}
