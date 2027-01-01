@@ -1,5 +1,5 @@
 """Run the pinned image CAD pilot on this workstation using its CUDA torch."""
-import hashlib
+from pilot_trainer import resolve_trainer
 import os
 from pathlib import Path
 import subprocess
@@ -10,9 +10,7 @@ home=Path(__file__).resolve().parents[1]
 root=home/'exports/catalog'
 work=root/'local-q35'
 python=work/'env/Scripts/python.exe'
-trainer=root/'pr5-e1c6a69.py'
-if hashlib.sha256(trainer.read_bytes()).hexdigest()!='ccc9cff19c9270038fde888ae60e11b701615e619961798aded97682faea6bfc':
-    raise SystemExit('Unexpected trainer revision')
+trainer=resolve_trainer(root, home.parent/'khr3')
 if not python.exists():
     cuda=home.parent/'CubicWave/.venv-train-cu128'
     subprocess.run(['uv','venv','--python',cuda/'Scripts/python.exe',work/'env'],check=True)

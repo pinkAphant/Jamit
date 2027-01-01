@@ -3,8 +3,10 @@ from inventory import *
 import gzip,zipfile,sys,subprocess
 root=OUT/'clean'
 assets={r['id']:r for r in lines(root/'selected.jsonl')}
-package=HOME.parent/'khr3/packages/python'
-trainer=package/'src/khr3/train.py'
+# Resolve before opening the output files. KHR3 main may lack vision_python.
+from pilot_trainer import resolve_trainer
+from check_pairs import check_pairs
+trainer=resolve_trainer(OUT, HOME.parent/'khr3')
 with gzip.open(OUT/'editable.jsonl.gz','rt',encoding='utf8') as f,(root/'train.jsonl').open('w') as train,(root/'valid.jsonl').open('w') as valid:
     for line in f:
         r=json.loads(line)
@@ -24,6 +26,7 @@ with gzip.open(OUT/'editable.jsonl.gz','rt',encoding='utf8') as f,(root/'train.j
                 prompt='Reconstruct this object as editable CAD.'
             row=dict(split=split,group=a['group'],task='vision_python' if photo else 'python',prompt=prompt,photo=photo,target=target)
             print(json.dumps(row,separators=(',',':')),file=valid if a['valid'] else train)
+print(check_pairs(root))
 subprocess.run([sys.executable,str(trainer),'--check','--data',str(root)],check=True)
 book=json.loads((OUT/'Catalog.ipynb').read_text())
 book['cells'][0]['source']=['# Image and text to KHR3 Python\nAttach only the extracted clean-kaggle dataset. Enable GPU and Internet. Default 32 steps. Inspect overlength skips before scaling up.']

@@ -37,7 +37,7 @@ This validates file structure and geometry presence. Visual similarity, gameplay
 
 ## Render audit and cross-view retrieval
 
-After building the catalog, run the following in order from Jamit. Use Python with Pillow and NumPy except for the CUDA training command. The final command uses the local khr3 Python trainer with vision_python support.
+After building the catalog, run the following in order from Jamit. Use Python with Pillow and NumPy except for the CUDA training command. The packer and local launcher verify the same trainer SHA-256. On a fresh install they read commit e1c6a69 from the sibling khr3 Git repository, independent of its checked-out branch.
 
     python conversion/audit.py
     python conversion/filter.py
@@ -78,3 +78,13 @@ The Gradio Python editor accepts a cad dictionary assignment, the bounded constr
 [q35-pilot.json](q35-pilot.json) records the pinned base revision, loss measurements, skip counts and adapter SHA-256. The 32 optimizer steps used 86 image examples and 42 text examples. The 2,048-token limit excluded 96 image and 30 text examples. Each logged step loss describes the last example in the accumulation window.
 
 The trainer evaluated one eligible validation example per task before and after training. Text loss fell from 0.763 to 0.324 and image loss from 0.759 to 0.342. These two examples cannot establish generalization. The adapter remains local. The next evaluation should compare the base and adapter on the same held-out prompts, measuring compilation, dimensions, joint correctness and geometry overlap.
+
+### Adversarial review of the 32-step pilot
+
+Run `python conversion/check_pairs.py` to audit the existing clean catalog without training. Packing runs the same check. It requires one text example and two views with identical supervision for every selected geometry. It rejects exact cross-split matches in geometry IDs, image bytes, target strings or text prompts. The shared generic reconstruction prompt is intentional.
+
+The original catalog passed with 5,207 training and 572 validation geometries. Four training image hashes each map to different targets. Inspect or exclude those ambiguous views before scaling. The 1,144 validation images were distinct. Exact hashes cannot rule out near duplicates, shared asset families or visually equivalent renders.
+
+Replaying the pinned processor with shuffle seed 97 and a 2,048-token cap showed that 128 of the first 254 training rows fit, representing 125 geometries. The skipped rows comprised 96 of 182 image rows and 30 of 72 text rows. This sample cannot establish full-catalog coverage. Both validation tasks selected the same geometry. The two loss drops therefore measure one asset. Evaluate separate asset families and include overlength counts per task before comparing generated CAD.
+
+The pilot used Python documents with compile_glb. The separate jamit_cad task expects compact constructors ending in cad = document(...). The pilot provides no evidence of performance on that task. The preparation script on the KHR3 cursor/jamit-cad-data-5265 branch requires khr3-index.csv and khr3-documents.jsonl.gz at the CubicWave root. Neither was available during this review. Its threshold checks count training rows after typo augmentation and do not require a nonempty validation set.
