@@ -152,3 +152,13 @@ Use the same environment as the long-context trainer. Set $RUN to the new c12-* 
 Evaluation checks the recorded updates against the train split by group, task and sequence length. It compares parent and trained answer loss on the same held-out tokens, averaging within each design first. See validation.json for the summary and validation.jsonl for individual results. Partial runs fail the coverage check.
 
 Generation takes a text brief and a fresh output directory. Inspect raw.txt even if parsing fails. Successful compilation writes document.json, asset.glb and measurements.json. Compare measured dimensions and hinge data with the intended design. A successful round trip alone does not establish accuracy.
+
+### Joint generation results
+
+Run the following in the same environment to generate held-out joints from the supplied body geometry, joint type and design brief.
+
+    & $python conversion/eval_compact_joints.py $RUN
+
+[The 675-step run](results/c12-675.json) produced 74 parseable joint objects, including 54 exact matches across 74 tasks drawn from 41 designs. The prompt supplies the joint type. Exact matching checks the entire decoded object including the anchor. This check does not simulate motion.
+
+The three separate whole-asset generation attempts all exhausted their token budgets with incomplete JSON. They involved two assets, a rowhouse door with two different prompts and a triangular bleacher infill. The strong reference-prefix loss results did not carry over to free generation on these examples.

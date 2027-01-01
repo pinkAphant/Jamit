@@ -1,0 +1,51 @@
+{
+  "validation_rows": 315,
+  "mean_answer_nll": {
+    "whole": {
+      "designs": 212,
+      "improved": 212,
+      "parent": 0.2833028640719969,
+      "trained": 0.14226740107847133
+    },
+    "part": {
+      "designs": 6,
+      "improved": 6,
+      "parent": 1.152762230984571,
+      "trained": 0.2710040694205663
+    },
+    "joint": {
+      "designs": 41,
+      "improved": 41,
+      "parent": 1.58644040667079,
+      "trained": 0.09285416429658438
+    },
+    "all": {
+      "designs": 218,
+      "improved": 218,
+      "parent": 0.4582816230683211,
+      "trained": 0.13865165684122363
+    }
+  },
+  "adapter_sha256": "eb4f3d7972669165197e3b3326310146b625c901b2719eaf757da7022fe86b9d",
+  "training": {
+    "steps": 675,
+    "examples": 2700,
+    "groups": 1954,
+    "tokens": 6788649,
+    "max_tokens": 16383,
+    "peak_allocated_mib": 7322.56591796875
+  },
+  "whole_generation": {
+    "rowhouse_4096": "incomplete",
+    "plain_door_2400": "incomplete",
+    "bleacher_2048": "incomplete"
+  },
+  "joint_generation": {
+    "rows": 74,
+    "designs": 41,
+    "exact": 54,
+    "kind": 74,
+    "anchor": 60,
+    "parsed": 74
+  }
+}
