@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -40,8 +41,7 @@ def stage():
     if {p.name for p in DATA.iterdir()} != {'catalog.bin','dataset-metadata.json'}:
         raise ValueError('Unexpected file in private upload directory')
     book['cells'][0]['source'] = ['# Kolmo Image CAD private pilot (32 optimizer steps)']
-    book['cells'][-1]['source'] = (f"""import csv
-import hashlib, json, os, runpy, sys, zipfile
+    book['cells'][-1]['source'] = (f"""import hashlib, json, os, runpy, sys, zipfile
 from pathlib import Path
 import torch
 assert torch.cuda.is_available(), 'GPU required'
@@ -68,7 +68,8 @@ assert report['steps'] == 32 and report['examples'].get('vision_python',0) > 0, 
 
 
 def cli(*args):
-    p = subprocess.run(['kaggle', *args], capture_output=True, text=True, errors='replace')
+    p = subprocess.run(['kaggle', *args], capture_output=True, text=True, encoding='utf8', errors='replace',
+                       env=dict(os.environ, PYTHONIOENCODING='utf-8'))
     result = (p.stdout + '\n' + p.stderr).strip()
     if p.returncode or 'kernel push error' in result.lower() or 'invalid dataset sources' in result.lower():
         raise SystemExit(result or 'Kaggle command failed')
@@ -99,16 +100,36 @@ def wait_for_input():
     raise SystemExit('catalog.bin is not visible yet. Rerun to resume without uploading again.')
 
 
-def run():
+def save_log():
+    marker = JOB/'submitted'
+    match = re.search(r'Kernel version (\d+)', marker.read_text(encoding='utf8')) if marker.exists() else None
+    version = match.group(1) if match else None
+    target = KERNEL + ('/'+version if version else '')
+    log = cli('kernels','logs',target)
+    if not log.strip():
+        raise SystemExit('Execution log is still empty. Retry --logs in a minute.')
+    path = JOB / ('pilot-v'+(version or 'latest')+'.log')
+    path.write_text(log, encoding='utf8')
+    print('Saved',path,flush=True)
+    print('\n'.join(log.splitlines()[-45:])[-5000:])
+
+
+def run(retry=False):
     creds = Path(os.environ.get('KAGGLE_CONFIG_DIR',Path.home()/'.kaggle')) / 'credentials.json'
     if json.loads(creds.read_text())['username'].lower() != 'pifreak':
         raise SystemExit('Expected pifreak OAuth account')
     created = JOB/'uploaded'
     pushed = JOB/'submitted'
+    if retry:
+        if not (created.exists() and pushed.exists()):
+            raise SystemExit('Missing previous submission record.')
+        status = cli('kernels','status',KERNEL).splitlines()[0].lower()
+        if not any(state in status for state in ('status.error','status.failed','status.cancelled')):
+            raise SystemExit('Retry refused because the latest run is not confirmed failed.')
     if not created.exists():
         print(cli('datasets','create','-p',DATA,'--keep-tabular'),flush=True)
         created.touch()
-    if not pushed.exists():
+    if retry or not pushed.exists():
         wait_for_input()
         print('Submitting private GPU pilot...',flush=True)
         result = cli('kernels','push','-p',CODE,'--accelerator','NvidiaTeslaT4','--timeout','7200')
@@ -123,7 +144,8 @@ def run():
         if 'complete' in status.lower().splitlines()[0]:
             break
         if any(s in status.lower() for s in ['error','cancel','fail','timeout']):
-            raise SystemExit('Run stopped. Check the execution log on Kaggle.')
+            save_log()
+            raise SystemExit('Run stopped. No new version submitted automatically.')
         time.sleep(45)
     out = JOB/'output'
     out.mkdir(exist_ok=True)
@@ -136,6 +158,16 @@ def run():
 
 
 if __name__ == '__main__':
-    stage()
-    if '--stage-only' not in sys.argv:
-        run()
+    import argparse
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--logs', action='store_true')
+    modes.add_argument('--stage-only', action='store_true')
+    modes.add_argument('--retry-failed', action='store_true')
+    args = parser.parse_args()
+    if args.logs:
+        save_log()
+    else:
+        stage()
+        if not args.stage_only:
+            run(args.retry_failed)

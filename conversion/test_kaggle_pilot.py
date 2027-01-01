@@ -8,6 +8,25 @@ import kaggle_pilot as pilot
 
 
 class ResumeTests(unittest.TestCase):
+    def test_logs_pin_submitted_version(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(pilot, 'JOB', Path(folder)), \
+                patch.object(pilot,'cli',return_value='traceback') as cli:
+            (Path(folder)/'submitted').write_text('Kernel version 1 successfully pushed.')
+            pilot.save_log()
+            cli.assert_called_once_with('kernels','logs',pilot.KERNEL+'/1')
+            self.assertEqual((Path(folder)/'pilot-v1.log').read_text(),'traceback')
+
+    def test_no_retry_during_active_job(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(pilot, 'JOB', Path(folder)), \
+                patch.object(pilot,'cli',return_value='KernelWorkerStatus.RUNNING') as cli, \
+                patch.dict(pilot.os.environ, KAGGLE_CONFIG_DIR=folder):
+            (Path(folder)/'credentials.json').write_text('{"username":"pifreak"}')
+            for name in ['uploaded','submitted']:
+                (Path(folder)/name).touch()
+            with self.assertRaisesRegex(SystemExit,'not confirmed failed'):
+                pilot.run(retry=True)
+            cli.assert_called_once_with('kernels','status',pilot.KERNEL)
+
     def test_uploaded_dataset_submits_only_once(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(pilot, 'JOB', Path(folder)), \
                 patch.object(pilot, 'cli') as cli, patch.object(pilot, 'os') as os_mock:
