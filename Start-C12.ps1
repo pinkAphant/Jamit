@@ -12,7 +12,7 @@ Push-Location $root
 $previous = $env:FIREWORKS_API_KEY
 $oldWslEnv = $env:WSLENV
 try {
-    Invoke-C12Command 'python' @('-X','utf8',$entry,'check')
+    Invoke-C12Command 'python' @('-I','-X','utf8',$entry,'check')
     if ($CheckOnly) { return }
     $secret = $previous
     if (!$secret) { $secret = [Environment]::GetEnvironmentVariable('FIREWORKS_API_KEY','User') }
@@ -27,7 +27,8 @@ cd /mnt/d/Jamit
 export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 export HF_HOME="/mnt/d/AI/hf_cache"
 entry=conversion/fireworks_c12.py
-python3 -u "$entry" auth
+# Isolate imports so Jamit's fireworks.py cannot shadow the Fireworks SDK.
+python3 -I -u "$entry" auth
 venv="$HOME/.venvs/fw-glm"
 py="$venv/bin/python"
 rev=31ac78c5da08eeeff5c67f6911cc799b8845b539
@@ -40,11 +41,11 @@ marker="$venv/ready-$rev-1.2.49"
     fi
     if [[ ! -f "$marker" ]]; then
         uv pip install --python "$py" --torch-backend cpu 'fireworks-ai==1.2.49' "fireworks-training-cookbook @ git+https://github.com/fw-ai-external/cookbook.git@$rev#subdirectory=training"
-        "$py" -c 'import resource; from training.recipes import sft_loop'
+        "$py" -I -c 'import resource; from training.recipes import sft_loop'
         touch "$marker"
     fi
 )
-exec "$py" -u "$entry" "$1"
+exec "$py" -I -u "$entry" "$1"
 '@
     Invoke-C12Command 'wsl.exe' @('-d','Ubuntu-24.04','--exec','bash','-c',$linux.Replace("`r",""),'fw-glm',$mode)
 } finally {
