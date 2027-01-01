@@ -49,3 +49,16 @@ The audit rasterizes two synthetic views per GLB, measures visible triangle boun
 Read exports/catalog/review.jsonl for per-ID flags and audit.jsonl for measurements. Flags overlap. The first passing ID per fingerprint supplies two image prompts and one name prompt for clean/clean-kaggle.zip. The split is by shape. Training code skips examples exceeding its token limit. The notebook requires a GPU, Internet and access to the chosen base model.
 
 The local pilot learns a 128-dimensional embedding on paired views. It evaluates the second view of held-out shapes against a gallery containing the first view of every shape, including those held out. Jamit loads clean/retrieval.pt, pairs.npy and selected.jsonl together for image lookup. Keep the three files from the same run. Real photographs and unseen objects require separate evaluation. The retrieval model returns existing geometry and supports text color edits.
+
+## Static image reconstruction pilot
+
+From the Jamit root after the retrieval pilot, use the CUDA Python environment for training and scoring. The export step needs NumPy. The adjacent KHR3 workspaces must be built.
+
+    ../CubicWave/.venv-train-cu128/Scripts/python box_model.py
+    python box_cad.py
+    node conversion/validate.mjs box-pilot/documents box-pilot/checked
+    ../CubicWave/.venv-train-cu128/Scripts/python -m conversion.check_boxes
+
+The model uses the first synthetic camera angle, a 64 pixel input and a 24 cubed occupancy grid. It learns static, single-body assemblies with up to 32 axis-aligned source boxes. It reuses the retrieval encoder as initialization. Each predicted cell is covered once by the exported cuboids. The output can use more boxes than the input. Jamit loads exports/catalog/box-pilot/box.pt and offers Generate geometry from image in CubicWave Python. Supply the desired longest dimension in meters.
+
+Read box-metrics.json for the local run. The normalized metric fits the three axes independently. The stricter metric retains predicted proportions, with both objects floor aligned and scaled to the same longest side on a 64 cubed grid. The novel subset excludes held-out targets whose normalized occupancy matches a training grid. This is an experimental single-view model. It has no learned absolute scale, materials or articulation.

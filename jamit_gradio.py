@@ -72,6 +72,15 @@ def make(prompt,image,variant=1):
     code='cad = '+pprint.pformat(doc,width=100,sort_dicts=False)
     return (*export(code),code,('Vision · '+desc+'  \n' if desc else '')+('Rendered-view match · ' if visual else 'Catalog match · ')+row['id']+' · '+str(len(doc['bodies']))+' bodies')
 
+def reconstruct(photo, extent):
+    from box_cad import generate
+    import pprint
+    doc = generate(photo, extent)
+    code = 'cad = ' + pprint.pformat(doc, width=100, sort_dicts=False)
+    count = len(doc['bodies'][0]['solids'])
+    return (*export(code), code, f'Predicted {count} boxes · longest side {extent:g} m')
+
+
 def app():
     import gradio as gr
     with gr.Blocks(title='Jamit') as demo:
@@ -101,6 +110,12 @@ def app():
                     prompt=gr.Textbox(label='Object or color edit',placeholder='Blue bar stool')
                     variant=gr.Slider(1,5,step=1,value=1,label='Catalog match')
                     go=gr.Button('Build from library',variant='primary')
+                    if (HERE/'exports/catalog/box-pilot/box.pt').exists():
+                        gr.Markdown('### Predict editable boxes · experimental\nBest with a centered, three-quarter render on a light background. Static shapes only.')
+                        extent=gr.Number(value=1.0,label='Longest side in meters',minimum=.01,maximum=100)
+                        predict=gr.Button('Generate geometry from image')
+                    else:
+                        predict=None
                     status=gr.Textbox(label='Source',interactive=False)
                 with gr.Column(scale=3):
                     preview=gr.Model3D(label='Orbit preview',height=420)
@@ -110,6 +125,8 @@ def app():
             code=gr.Code(language='python',label='Edit CAD dictionary',lines=12)
             rebuild=gr.Button('Rebuild edits')
             go.click(make,[prompt,image,variant],[preview,glb,py,code,status])
+            if predict is not None:
+                predict.click(reconstruct,[image,extent],[preview,glb,py,code,status])
             rebuild.click(export,code,[preview,glb,py])
     return demo
 if __name__=='__main__':app().launch(server_name='127.0.0.1',share=False,allowed_paths=[str(EXPORTS),str(HERE.parent/'AI/kolmo-lab/views')])

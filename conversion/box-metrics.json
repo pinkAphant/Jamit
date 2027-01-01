@@ -1,0 +1,17 @@
+{
+  "device": "NVIDIA GeForce RTX 4070 SUPER",
+  "epochs": 45,
+  "train": 1078,
+  "heldout": 129,
+  "resolution": 24,
+  "mean_normalized_iou": 0.7562901377677917,
+  "median_normalized_iou": 0.9088663458824158,
+  "retrieval_mean_normalized_iou": 0.6954787969589233,
+  "wins": 66,
+  "empty": 0,
+  "novel_grids": 87,
+  "mean_iou": 0.5841036201381573,
+  "novel_iou": 0.49733600533969957,
+  "below_025": 24,
+  "compiled": 129
+}
