@@ -162,3 +162,18 @@ Run the following in the same environment to generate held-out joints from the s
 [The 675-step run](results/c12-675.json) produced 74 parseable joint objects, including 54 exact matches across 74 tasks drawn from 41 designs. The prompt supplies the joint type. Exact matching checks the entire decoded object including the anchor. This check does not simulate motion.
 
 The three separate whole-asset generation attempts all exhausted their token budgets with incomplete JSON. They involved two assets, a rowhouse door with two different prompts and a triangular bleacher infill. The strong reference-prefix loss results did not carry over to free generation on these examples.
+
+### Short-document experiment and private publishing
+
+Run from Jamit with the pilot environment above. Set $RUN to the 675-update run. The continuation writes to a new directory and leaves the parent untouched.
+
+    & $python conversion/long_q35.py --c12-from "$RUN/kolmo-adapter" --short-documents
+    & $python conversion/budget_decode.py $RUN "$RUN/free" --free
+    & $python conversion/budget_decode.py $RUN "$RUN/bounded"
+
+The bounded experiment supplies a door body header and limits the number of solids. The free experiment uses greedy decoding. See [matched results](results/c12-short.json) for the three development prompts. With the same 1,800-token limit, the parent compiled zero and the continuation compiled two. One hinge matched. Neither door met all target dimensions. This small set informed training choices and is unsuitable for a generalization claim.
+
+The following publisher targets the two recorded local runs and original C12 export. It requires the pifreak HF account, checks repository privacy and compares uploaded files against fresh downloads. Run the check first to see exactly which repositories are staged.
+
+    python conversion/publish_c12.py --check
+    python conversion/publish_c12.py

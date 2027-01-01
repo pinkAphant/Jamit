@@ -1,0 +1,198 @@
+{
+  "short_steps": 32,
+  "training_examples": 128,
+  "training_tokens": 146188,
+  "token_budget": 1800,
+  "development_only": true,
+  "parent_bounded": {
+    "rowhouse": {
+      "events": [
+        [
+          483,
+          "]},{\"id\":\"door_hinge\",\"motion\":\"dynamic\",\"density\":650,\"solids\":["
+        ],
+        [
+          1365,
+          "],\"joint\":"
+        ]
+      ],
+      "compiled": true,
+      "geometry": {
+        "size_mm": [
+          1000.0,
+          2200.0,
+          120.0
+        ],
+        "floor_mm": -0.0,
+        "joints": {
+          "door_hinge": {
+            "parent": "Base",
+            "kind": "revolute",
+            "anchor": {
+              "worldPivot": [
+                0.45,
+                0,
+                0
+              ],
+              "worldAxis": [
+                0,
+                1,
+                0
+              ]
+            },
+            "damping": 0.35,
+            "rangeDeg": [
+              0,
+              90
+            ]
+          }
+        },
+        "triangles": 108
+      }
+    },
+    "plain-door": {
+      "events": [
+        [
+          607,
+          "]},{\"id\":\"door_hinge\",\"motion\":\"dynamic\",\"density\":650,\"solids\":["
+        ],
+        [
+          1487,
+          "],\"joint\":"
+        ]
+      ],
+      "compiled": true,
+      "geometry": {
+        "size_mm": [
+          1000.0,
+          2200.0,
+          150.0
+        ],
+        "floor_mm": -0.0,
+        "joints": {
+          "door_hinge": {
+            "parent": "Base",
+            "kind": "revolute",
+            "anchor": {
+              "worldPivot": [
+                0,
+                0,
+                0.075
+              ],
+              "worldAxis": [
+                1,
+                0,
+                0
+              ]
+            },
+            "damping": 0.35,
+            "rangeDeg": [
+              0,
+              90
+            ]
+          }
+        },
+        "triangles": 120
+      }
+    },
+    "bleacher": {
+      "events": [
+        [
+          228,
+          "]}]}"
+        ]
+      ],
+      "compiled": true,
+      "geometry": {
+        "size_mm": [
+          3000.0,
+          180.0,
+          2820.0
+        ],
+        "floor_mm": -0.0,
+        "joints": {},
+        "triangles": 12
+      }
+    }
+  },
+  "parent_free": {
+    "rowhouse": {
+      "events": [],
+      "compiled": false,
+      "limited": false,
+      "error": "Expecting value: line 1 column 3416 (char 3415)"
+    },
+    "plain-door": {
+      "events": [],
+      "compiled": false,
+      "limited": false,
+      "error": "Expecting ',' delimiter: line 1 column 3676 (char 3675)"
+    },
+    "bleacher": {
+      "events": [],
+      "compiled": false,
+      "limited": false,
+      "error": "Unterminated string starting at: line 1 column 3619 (char 3618)"
+    }
+  },
+  "short_free": {
+    "rowhouse": {
+      "events": [],
+      "compiled": true,
+      "limited": false,
+      "geometry": {
+        "size_mm": [
+          1000.0,
+          2200.0,
+          140.0
+        ],
+        "floor_mm": -0.0,
+        "joints": {
+          "door_hinge": {
+            "parent": "Base",
+            "kind": "revolute",
+            "anchor": {
+              "worldPivot": [
+                -0.44,
+                0,
+                -0.06
+              ],
+              "worldAxis": [
+                0,
+                1,
+                0
+              ]
+            },
+            "damping": 0.35,
+            "rangeDeg": [
+              0,
+              90
+            ]
+          }
+        },
+        "triangles": 120
+      }
+    },
+    "plain-door": {
+      "events": [],
+      "compiled": true,
+      "limited": false,
+      "geometry": {
+        "size_mm": [
+          1000.0,
+          2250.0,
+          140.0
+        ],
+        "floor_mm": -0.0,
+        "joints": {},
+        "triangles": 72
+      }
+    },
+    "bleacher": {
+      "events": [],
+      "compiled": false,
+      "limited": false,
+      "error": "Expecting ',' delimiter: line 1 column 3460 (char 3459)"
+    }
+  }
+}

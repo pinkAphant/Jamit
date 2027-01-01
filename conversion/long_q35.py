@@ -91,6 +91,21 @@ def door_rows(rows):
     return selected
 
 
+def short_documents(rows):
+    """Prioritize complete door and bleacher assets, then mix in other families."""
+    short = [r for r in rows if r['task']=='whole' and r['tokens']<=2200]
+    rng = random.Random(97)
+    rng.shuffle(short)
+    def priority(r):
+        return ('door_' in r['name'] or 'bleacher' in r['name'])
+    chosen = [r for r in short if priority(r)][:64]
+    other = [r for r in short if not priority(r)]
+    chosen.extend(other[:128-len(chosen)])
+    if len({r['group'] for r in chosen}) != 128:
+        raise ValueError('Need 128 distinct short training documents')
+    return chosen
+
+
 def train_epoch(proc, model, params, selected, args):
     if not selected:
         raise ValueError('No training rows')
@@ -146,7 +161,7 @@ def train_epoch(proc, model, params, selected, args):
     dest = run/'kolmo-adapter'
     model.save_pretrained(dest)
     proc.save_pretrained(dest)
-    report = dict(mode=mode,parent=str((args.doors_from or args.c12_from).resolve()),revision=revision,steps=steps,examples=counts,
+    report = dict(mode=mode,short_documents=args.short_documents,parent=str((args.doors_from or args.c12_from).resolve()),revision=revision,steps=steps,examples=counts,
                   max_length=args.max_length,nf4=args.nf4,lr=1e-5,seed=97,peak_mib=torch.cuda.max_memory_allocated()/2**20)
     (dest/'run.json').write_text(json.dumps(report,indent=2))
     print('Completed',dest)
@@ -158,8 +173,11 @@ def main():
     parser.add_argument('--doors-from',type=Path,help='Continue a local adapter on one epoch of hinged doors')
     parser.add_argument('--c12-from',type=Path,help='Train the separate compact JSON tasks')
     parser.add_argument('--c12-steps',type=int)
+    parser.add_argument('--short-documents',action='store_true')
     parser.add_argument('--nf4',action='store_true')
     args = parser.parse_args()
+    if args.short_documents and (not args.c12_from or args.c12_steps):
+        parser.error('--short-documents requires --c12-from and runs 32 updates')
     if args.doors_from and args.c12_from:
         parser.error('Choose one training format')
     if args.c12_steps is not None and (args.c12_steps < 1 or not args.c12_from):
@@ -200,7 +218,10 @@ def main():
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=5e-5)
     if args.c12_from:
-        return train_epoch(proc,model,params,compact_rows(),args)
+        selected = compact_rows()
+        if args.short_documents:
+            selected = short_documents(selected)
+        return train_epoch(proc,model,params,selected,args)
     rows = trainer['load'](DATA, 'train')
     if args.doors_from:
         return train_epoch(proc,model,params,door_rows(rows),args)
