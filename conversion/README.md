@@ -141,3 +141,14 @@ The optional comparison uses your sibling Waterbear checkout. Run the forwarding
 For each held-out hinged design, use clean spelling and two simultaneous keyboard errors in nontechnical words. Compare direct input, the repaired user message alone, and full forwarding. This preserves technical identifiers and dimensions. The repair changes M0del to model and leaves edtiable unchanged. The comparison therefore includes a case change. Measure the same reference tokens in all six conditions. Lower mean negative log likelihood indicates better prediction given the answer prefix. Report differences per design before averaging. Eight designs with one edit pattern cannot establish broad robustness or user experience.
 
 The two adapter-door JSON files in results are raw model-produced CAD documents. Their claimed metadata is unverified. The measured dimensions and joint checks in door-generation.json come from recompiling and reading the GLBs. Both samples compile with hinges, but neither matches the reference envelope or pivot.
+
+### Evaluate a complete C12 JSON run
+
+Use the same environment as the long-context trainer. Set $RUN to the new c12-* directory and run the following from the Jamit root.
+
+    & $python conversion/eval_compact.py $RUN
+    & $python conversion/generate_compact.py $RUN 'Model c12 ct bay rowhouse door 1000x2200 as editable CAD.' "$RUN/rowhouse"
+
+Evaluation checks the recorded updates against the train split by group, task and sequence length. It compares parent and trained answer loss on the same held-out tokens, averaging within each design first. See validation.json for the summary and validation.jsonl for individual results. Partial runs fail the coverage check.
+
+Generation takes a text brief and a fresh output directory. Inspect raw.txt even if parsing fails. Successful compilation writes document.json, asset.glb and measurements.json. Compare measured dimensions and hinge data with the intended design. A successful round trip alone does not establish accuracy.
