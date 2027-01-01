@@ -72,3 +72,9 @@ The local launcher runs a Python 3.12 environment under exports/catalog/local-q3
 The reduced GPU test uses a real image and target with random weights. Look for step lines and the final kolmo-adapter/run.json in the timestamped directory to distinguish actual training from setup.
 
 The Gradio Python editor accepts a cad dictionary assignment, the bounded constructor language ending in cad = document(...), and the three-line training wrapper defining doc and glb. The editor reads the wrapper as data and compiles the resulting document. Exported scripts use a normalized dictionary.
+
+### Completed Qwen3.5-2B pilot
+
+[q35-pilot.json](q35-pilot.json) records the pinned base revision, loss measurements, skip counts and adapter SHA-256. The 32 optimizer steps used 86 image examples and 42 text examples. The 2,048-token limit excluded 96 image and 30 text examples. Each logged step loss describes the last example in the accumulation window.
+
+The trainer evaluated one eligible validation example per task before and after training. Text loss fell from 0.763 to 0.324 and image loss from 0.759 to 0.342. These two examples cannot establish generalization. The adapter remains local. The next evaluation should compare the base and adapter on the same held-out prompts, measuring compilation, dimensions, joint correctness and geometry overlap.
