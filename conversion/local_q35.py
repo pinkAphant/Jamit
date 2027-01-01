@@ -1,10 +1,18 @@
-"""Run the pinned image CAD pilot on this workstation using its CUDA torch."""
+"""Train a fresh Qwen3.5-2B CAD adapter on the local GPU."""
+import argparse
 from pilot_trainer import resolve_trainer
 import os
 from pathlib import Path
 import subprocess
 import sys
 from datetime import datetime
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--steps', type=int, default=32, help='Optimizer steps, four examples each')
+parser.add_argument('--check', action='store_true', help='Validate data and smoke-test CUDA without training')
+args = parser.parse_args()
+if args.steps < 1:
+    parser.error('--steps must be positive')
 
 home=Path(__file__).resolve().parents[1]
 root=home/'exports/catalog'
@@ -20,12 +28,19 @@ env=dict(os.environ,PYTHONUTF8='1',PYTHONUNBUFFERED='1',MAX_LENGTH='2048',
          HF_HOME=str(home.parent/'AI/caches/huggingface'),HF_HUB_OFFLINE='0',
          BASE_MODEL='Qwen/Qwen3.5-2B',BASE_REVISION='15852e8c16360a2fea060d615a32b45270f8a8fc')
 env.pop('PYTHONPATH',None)
+smoke = [home/'conversion/smoke_local_q35.py']
+train = [home/'conversion/still_q35.py','--data',root/'clean','--steps',str(args.steps)]
+if args.check:
+    subprocess.run([python,trainer,*train[1:],'--check'],env=env,check=True)
+    subprocess.run([python,*smoke],env=env,check=True)
+    print('Preflight passed. No training run started.')
+    sys.exit(0)
 run=work/datetime.now().strftime('%Y%m%d-%H%M%S')
 run.mkdir()
-print('Pilot output:',run,flush=True)
+print('Training output:',run,'Requested steps:',args.steps,flush=True)
 with (run/'training.log').open('w',encoding='utf8') as log:
-    for args in [[home/'conversion/smoke_local_q35.py'], [home/'conversion/still_q35.py','--data',root/'clean','--steps','32']]:
-        with subprocess.Popen([python,*args],cwd=run,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+    for command in [smoke, train]:
+        with subprocess.Popen([python,*command],cwd=run,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
                               encoding='utf8',errors='replace') as process:
             for line in process.stdout:
                 log.write(line);log.flush()
@@ -34,6 +49,6 @@ with (run/'training.log').open('w',encoding='utf8') as log:
 import json
 adapter=run/'kolmo-adapter'
 report=json.loads((adapter/'run.json').read_text())
-if report['steps']!=32 or not report['examples'].get('vision_python') or not any(adapter.glob('adapter_model.*')):
+if report['steps']!=args.steps or not report['examples'].get('vision_python') or not any(adapter.glob('adapter_model.*')):
     raise SystemExit('Incomplete image training. See training.log.')
 print('Completed',adapter)
