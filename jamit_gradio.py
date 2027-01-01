@@ -28,13 +28,38 @@ def library():
             if words: assets.append((row,words,grams(words)))
     return assets,np.load(HERE/'ranker.npy')
 
+def parse_cad(source):
+    """Read the training wrapper as data or use Jamit's bounded constructor language."""
+    from cad_source import interpret
+    if len(source.encode('utf8')) > 500000:
+        raise ValueError("Document exceeds 500 KB")
+    statements = ast.parse(source).body
+    if len(statements) == 3 and isinstance(statements[0], ast.ImportFrom):
+        template = ast.parse("from khr3 import compile_glb\ndoc = {}\nglb = compile_glb(doc)").body
+        assignment = statements[1]
+        if (ast.dump(statements[0]) == ast.dump(template[0])
+                and ast.dump(statements[2]) == ast.dump(template[2])
+                and isinstance(assignment, ast.Assign)
+                and len(assignment.targets) == 1
+                and isinstance(assignment.targets[0], ast.Name)
+                and assignment.targets[0].id == 'doc'):
+            doc = ast.literal_eval(assignment.value)
+        else:
+            raise ValueError("Expected the KHR3 training wrapper")
+    elif (len(statements) == 1 and isinstance(statements[0], ast.Assign)
+          and len(statements[0].targets) == 1 and isinstance(statements[0].targets[0], ast.Name)
+          and statements[0].targets[0].id == 'cad' and isinstance(statements[0].value, ast.Dict)):
+        doc = ast.literal_eval(statements[0].value)
+    else:
+        doc = interpret(source)
+    if not isinstance(doc, dict):
+        raise ValueError("Expected cad = document(...), cad = {...}, or a KHR3 training example")
+    return json.loads(json.dumps(doc, allow_nan=False))
+
+
 def export(source):
-    if len(source)>500000: raise ValueError("Document exceeds 500 KB")
-    tree=ast.parse(source)
-    if len(tree.body)!=1 or not isinstance(tree.body[0],ast.Assign) or not isinstance(tree.body[0].targets[0],ast.Name) or tree.body[0].targets[0].id!='cad':
-        raise ValueError("Use one cad = {...} assignment")
-    doc=ast.literal_eval(tree.body[0].value)
-    if not isinstance(doc,dict):raise ValueError("Expected a CAD dictionary")
+    doc = parse_cad(source)
+    source = 'cad = ' + repr(doc)
     data=compile_glb(doc)
     if read_glb(data)['document']!=doc:raise ValueError("Round trip failed")
     root=new_export('jamit')
@@ -122,7 +147,7 @@ def app():
                     with gr.Row():
                         glb=gr.File(label='GLB')
                         py=gr.File(label='Python')
-            code=gr.Code(language='python',label='Edit CAD dictionary',lines=12)
+            code=gr.Code(language='python',label='Edit KHR3 Python or CAD dictionary',lines=12)
             rebuild=gr.Button('Rebuild edits')
             go.click(make,[prompt,image,variant],[preview,glb,py,code,status])
             if predict is not None:

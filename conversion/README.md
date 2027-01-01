@@ -62,3 +62,13 @@ From the Jamit root after the retrieval pilot, use the CUDA Python environment f
 The model uses the first synthetic camera angle, a 64 pixel input and a 24 cubed occupancy grid. It learns static, single-body assemblies with up to 32 axis-aligned source boxes. It reuses the retrieval encoder as initialization. Each predicted cell is covered once by the exported cuboids. The output can use more boxes than the input. Jamit loads exports/catalog/box-pilot/box.pt and offers Generate geometry from image in CubicWave Python. Supply the desired longest dimension in meters.
 
 Read box-metrics.json for the local run. The normalized metric fits the three axes independently. The stricter metric retains predicted proportions, with both objects floor aligned and scaled to the same longest side on a 64 cubed grid. The novel subset excludes held-out targets whose normalized occupancy matches a training grid. This is an experimental single-view model. It has no learned absolute scale, materials or articulation.
+
+## Local Qwen3.5 pilot on Windows
+
+The local launcher runs a Python 3.12 environment under exports/catalog/local-q35/env. It imports CUDA PyTorch from the sibling CubicWave environment. The system Python can be CPU-only. In the tested RTX 4070 SUPER setup, the inherited packages included torch 2.11.0+cu128, peft 0.22.0 and accelerate 1.16.0. The local environment had transformers 5.27.1, Pillow 13.0.0, triton-windows 3.7.1.post27 and flash-linear-attention 0.6.2. The latter two were installed separately after a missing Triton import. To reproduce that step from Jamit after environment creation, use
+
+    uv pip install --python exports/catalog/local-q35/env/Scripts/python.exe triton-windows==3.7.1.post27 flash-linear-attention==0.6.2
+
+The reduced GPU test uses a real image and target with random weights. Look for step lines and the final kolmo-adapter/run.json in the timestamped directory to distinguish actual training from setup.
+
+The Gradio Python editor accepts a cad dictionary assignment, the bounded constructor language ending in cad = document(...), and the three-line training wrapper defining doc and glb. The editor reads the wrapper as data and compiles the resulting document. Exported scripts use a normalized dictionary.
