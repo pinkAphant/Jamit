@@ -1,3 +1,4 @@
+# Desktop only. Install requirements-model.txt in .venv-model for generation.
 khr3[node]==0.43.0
 numpy>=2
 
