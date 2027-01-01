@@ -89,6 +89,22 @@ class Controls(unittest.TestCase):
                 window.export.trigger()
                 self.assertEqual(read_glb(save.call_args.args[1])['document'], good.document)
 
+    def test_overlapping_parts_warn_but_joint_preview_remains_available(self):
+        window = self.window
+        window.editor.setPlainText('''cad = document("Hinge",
+    body("Post", box(.1, 1, .02)),
+    body("Panel", box(.5, 1, .02, at=[.25, 0, 0]), motion="dynamic",
+         joint={"kind":"revolute", "parent":"Post", "rangeDeg":[0,90]}))''')
+        window.compile.click()
+        self.finish()
+        self.assertIn('Overlapping parts', window.message.text())
+        joint, = window.latest.joints.values()
+        for target in (joint.opened, joint.closed):
+            window.joints.trigger()
+            for _ in range(100):
+                window.viewer.animate()
+            self.assertAlmostEqual(joint.value, target)
+
     def test_new_generation_does_not_replace_drafts(self):
         window = self.window
         source = 'cad = document("Cube", body("Base", box(1, 1, 1)))'

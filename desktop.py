@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeySequence, QSurfaceFo
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFileDialog,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
-    QGraphicsDropShadowEffect, QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QGraphicsDropShadowEffect, QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout,
 )
 
 from app import build
@@ -209,9 +209,15 @@ class Jamit(QMainWindow):
         meta = scene.extras.get('jamit', {})
         self.receive_source(meta.get('source', ''), meta.get('model'), changed)
         self.native.setPlainText(json.dumps(scene.document, indent=2))
-        self.report.setPlainText(json.dumps(meta.get('assembly'), indent=2))
+        assembly = meta['assembly']
+        self.report.setPlainText(json.dumps(assembly, indent=2))
         self.joints.setEnabled(any(item.scene.joints for item in self.viewer.creations))
-        self.notify('Draft preserved · Load returned Python in Tools → Python & CAD' if changed else self.model.label)
+        status = 'Draft preserved · Load returned Python in Tools → Python & CAD' if changed else self.model.label
+        if any(item['kind'] in ('penetration', 'sampled_penetration') for item in assembly['findings']):
+            status += ' · Overlapping parts: check Assembly'
+        elif not assembly['complete']:
+            status += ' · Assembly check incomplete'
+        self.notify(status)
         self.setWindowTitle(scene.document['name'] + ' — Jamit')
 
     def receive_source(self, source, model, preserve):
