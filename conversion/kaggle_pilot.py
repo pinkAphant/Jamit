@@ -159,8 +159,8 @@ def run(retry=False):
         created.touch()
     if retry or not pushed.exists():
         wait_for_input()
-        print('Requesting the default Kaggle GPU for the private pilot...',flush=True)
-        result = cli('kernels','push','-p',CODE,'--timeout','7200')
+        print('Requesting NvidiaTeslaT4 on Kaggle for the private pilot...',flush=True)
+        result = cli('kernels','push','-p',CODE,'--timeout','7200','--accelerator','NvidiaTeslaT4')
         print(result,flush=True)
         if 'successfully pushed' not in result.lower():
             raise SystemExit('Unexpected Kaggle push response. Check the notebook before retrying.')

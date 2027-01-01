@@ -88,3 +88,11 @@ The original catalog passed with 5,207 training and 572 validation geometries. F
 Replaying the pinned processor with shuffle seed 97 and a 2,048-token cap showed that 128 of the first 254 training rows fit, representing 125 geometries. The skipped rows comprised 96 of 182 image rows and 30 of 72 text rows. This sample cannot establish full-catalog coverage. Both validation tasks selected the same geometry. The two loss drops therefore measure one asset. Evaluate separate asset families and include overlength counts per task before comparing generated CAD.
 
 The pilot used Python documents with compile_glb. The separate jamit_cad task expects compact constructors ending in cad = document(...). The pilot provides no evidence of performance on that task. The preparation script on the KHR3 cursor/jamit-cad-data-5265 branch requires khr3-index.csv and khr3-documents.jsonl.gz at the CubicWave root. Neither was available during this review. Its threshold checks count training rows after typo augmentation and do not require a nonempty validation set.
+
+### Local generation check
+
+Run `conversion/eval_q35.py RUN_DIRECTORY` with the local Qwen environment. Use `--references-only` for a CPU compiler check, or `--wait-pid TRAINER_PID` to wait for a running training process to release the GPU. This uses the built sibling khr3 checkout. The final adapter takes priority over the latest intermediate checkpoint. The report records which one ran.
+
+The evaluation compares greedy base and LoRA generations for two validation assets, a C12 triangular infill and a hinged door, with separate text and image prompts. Each generation has a 2,048-token limit. Jamit parses the generated text as data and compiles accepted documents. Inspect `paired-eval/results.json`, raw text and GLBs together. Reference GLBs are labeled separately. A size match allows 1% or 1 mm per axis, whichever is larger. Joint equality compares declared joint metadata. Neither check proves clearance or hinge motion. This is a two-asset smoke test.
+
+The private Kaggle pilot requests NvidiaTeslaT4 explicitly. The CUDA startup probe still checks whether Kaggle actually provided GPU access.
