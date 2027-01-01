@@ -1,0 +1,121 @@
+"""Submit the private pifreak CAD pilot. Rerun to resume monitoring."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1] / 'exports/catalog'
+ARCHIVE = ROOT / 'clean/clean-kaggle-pr5-e1c6a69.zip'
+SHA = 'ead5c214aa529b3055b3f15fa8fe06314cbec26fa9d99e1aae187194316128b8'
+JOB = ROOT / 'kaggle-e1c6a69'
+DATA = JOB / 'data'
+CODE = JOB / 'kernel'
+DS = 'pifreak/kolmo-image-cad-e1c6a69'
+KERNEL = 'pifreak/kolmo-image-cad-pilot-e1c6a69'
+
+
+def write(path, obj):
+    path.write_text(json.dumps(obj, indent=2), encoding='utf8')
+
+
+def stage():
+    if hashlib.sha256(ARCHIVE.read_bytes()).hexdigest() != SHA:
+        raise ValueError('Archive fingerprint mismatch')
+    for d in (DATA, CODE):
+        d.mkdir(exist_ok=True, parents=True)
+    with zipfile.ZipFile(ARCHIVE) as z:
+        if z.testzip() is not None:
+            raise ValueError('Invalid training ZIP')
+        book = json.loads(z.read('ImageCAD.ipynb'))
+    # Preserve the ZIP byte-for-byte across Kaggle ingestion.
+    shutil.copyfile(ARCHIVE, DATA / 'catalog.bin')
+    write(DATA / 'dataset-metadata.json', dict(title='Kolmo Image CAD e1c6a69', id=DS,
+          licenses=[dict(name='other')]))
+    if {p.name for p in DATA.iterdir()} != {'catalog.bin','dataset-metadata.json'}:
+        raise ValueError('Unexpected file in private upload directory')
+    book['cells'][0]['source'] = ['# Kolmo Image CAD private pilot (32 optimizer steps)']
+    book['cells'][-1]['source'] = (f"""import hashlib, json, os, runpy, sys, zipfile
+from pathlib import Path
+import torch
+assert torch.cuda.is_available(), 'GPU required'
+print(torch.cuda.get_device_name())
+archive, = Path('/kaggle/input').rglob('catalog.bin')
+assert hashlib.sha256(archive.read_bytes()).hexdigest() == '{SHA}'
+root = Path('/kaggle/temp/kolmo')
+with zipfile.ZipFile(archive) as z:
+    z.extractall(root)
+os.chdir('/kaggle/working')
+os.environ['MAX_LENGTH'] = '3072'
+script = str(root / 'train_kolmo.py')
+sys.argv = [script, '--data', str(root), '--steps', '32']
+runpy.run_path(script, run_name='__main__')
+report = json.loads(Path('kolmo-adapter/run.json').read_text())
+assert report['steps'] == 32 and report['examples'].get('vision_python',0) > 0, report
+""").splitlines(True)
+    compile(''.join(book['cells'][-1]['source']), 'pilot', 'exec')
+    write(CODE / 'pilot.ipynb', book)
+    write(CODE / 'kernel-metadata.json', dict(id=KERNEL,title='Kolmo Image CAD Pilot e1c6a69',
+          code_file='pilot.ipynb',language='python',kernel_type='notebook',is_private=True,
+          enable_gpu=True,enable_internet=True,dataset_sources=[DS],competition_sources=[],kernel_sources=[]))
+    print('Verified private staging at', JOB, flush=True)
+
+
+def cli(*args):
+    p = subprocess.run(['kaggle', *args], capture_output=True, text=True, errors='replace')
+    result = (p.stdout + p.stderr).strip()
+    if p.returncode or 'kernel push error' in result.lower() or 'invalid dataset sources' in result.lower():
+        raise SystemExit(result or 'Kaggle command failed')
+    return result
+
+
+def run():
+    creds = Path(os.environ.get('KAGGLE_CONFIG_DIR',Path.home()/'.kaggle')) / 'credentials.json'
+    if json.loads(creds.read_text())['username'].lower() != 'pifreak':
+        raise SystemExit('Expected pifreak OAuth account')
+    cli('datasets','list','--mine','--page-size','2')
+    created = JOB/'uploaded'
+    pushed = JOB/'submitted'
+    if not created.exists():
+        print(cli('datasets','create','-p',DATA,'--keep-tabular'),flush=True)
+        created.touch()
+    if not pushed.exists():
+        for _ in range(90):
+            status = json.loads(cli('datasets','status',DS,'--format','json'))['status'].lower()
+            if status == 'ready':
+                break
+            if status in ('error','failed','deleted'):
+                raise SystemExit(status)
+            time.sleep(10)
+        else:
+            raise SystemExit('Dataset still processing. Run again to resume.')
+        result = cli('kernels','push','-p',CODE,'--accelerator','NvidiaTeslaT4','--timeout','7200')
+        print(result,flush=True)
+        pushed.write_text(result)
+    print('https://www.kaggle.com/code/'+KERNEL,flush=True)
+    while True:
+        status = cli('kernels','status',KERNEL)
+        print(status,flush=True)
+        if 'complete' in status.lower().splitlines()[0]:
+            break
+        if any(s in status.lower() for s in ['error','cancel','fail','timeout']):
+            raise SystemExit('Run stopped. Check the execution log on Kaggle.')
+        time.sleep(45)
+    out = JOB/'output'
+    out.mkdir(exist_ok=True)
+    print(cli('kernels','output',KERNEL,'-p',out))
+    report, = out.rglob('run.json')
+    data = json.loads(report.read_text())
+    if data['steps'] != 32 or not data['examples'].get('vision_python') or not any(report.parent.glob('adapter_model.*')):
+        raise SystemExit('Incomplete multimodal adapter')
+    print(report, data)
+
+
+if __name__ == '__main__':
+    stage()
+    if '--stage-only' not in sys.argv:
+        run()
