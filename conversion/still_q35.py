@@ -65,8 +65,9 @@ def load(dtype,device_map=None):
     proc=processor()
     check_inputs(proc)
     print('Loading pinned Qwen3.5-2B weights',flush=True)
+    # Keep CUDA SDPA without fetching optional Hub kernels on model load.
     model=Qwen3_5ForConditionalGeneration.from_pretrained(model_id,revision=revision,
-        dtype=dtype,device_map=device_map,attn_implementation='sdpa')
+        dtype=dtype,device_map=device_map,attn_implementation='sdpa',use_kernels=False)
     return proc,model,model_id
 
 
