@@ -130,3 +130,14 @@ Use the local pilot environment and the cached model configured above. These hel
 The first command verifies every training chat boundary and exact token count. The second reconstructs the original pilot shuffle and compares totals to the run receipt. The third starts a separate JSON adapter experiment. Omit --c12-steps for all 2,700 training chats. Keep this checkpoint separate from the Python-output adapter used in the door evaluation.
 
 Tracked [results](results) include the per-skin and per-split counts, the initial synthetic stress probe, the completed door continuation and the held-out teacher-forcing comparison. The probe preceded the fix for retained attention tensors. The new adapter saw 870,016 tokens and 84 training designs. Mean answer negative log likelihood decreased on all eight held-out hinged designs, across eight text and sixteen image prompts. The three prompts per design share a target. This metric measures token prediction given the reference prefix. Generated geometry requires separate checks.
+
+### C12 prompt robustness
+
+The optional comparison uses your sibling Waterbear checkout. Run the forwarding check first. It fails if a system message varies within a matched arm or the proxy changes any unexpected user text. The experiment requires a proxy with uniform context insertion. Source fingerprints in the report identify the tested local versions.
+
+    & $python conversion/waterbear_c12.py $RUN --check
+    & $python conversion/waterbear_c12.py $RUN
+
+For each held-out hinged design, use clean spelling and two simultaneous keyboard errors in nontechnical words. Compare direct input, the repaired user message alone, and full forwarding. This preserves technical identifiers and dimensions. The repair changes M0del to model and leaves edtiable unchanged. The comparison therefore includes a case change. Measure the same reference tokens in all six conditions. Lower mean negative log likelihood indicates better prediction given the answer prefix. Report differences per design before averaging. Eight designs with one edit pattern cannot establish broad robustness or user experience.
+
+The two adapter-door JSON files in results are raw model-produced CAD documents. Their claimed metadata is unverified. The measured dimensions and joint checks in door-generation.json come from recompiling and reading the GLBs. Both samples compile with hinges, but neither matches the reference envelope or pivot.

@@ -1,0 +1,501 @@
+{
+  "name": "c12_ct_bay_rowhouse_door_1000x2200",
+  "surfaces": {
+    "surf_leaf_l": {
+      "positions": [
+        [
+          -0.276,
+          0.24,
+          -0.024
+        ],
+        [
+          -0.276,
+          0.97,
+          -0.024
+        ],
+        [
+          -0.266,
+          0.265,
+          -0.036
+        ],
+        [
+          -0.266,
+          0.945,
+          -0.036
+        ],
+        [
+          0.266,
+          0.265,
+          -0.036
+        ],
+        [
+          0.266,
+          0.945,
+          -0.036
+        ],
+        [
+          0.276,
+          0.24,
+          -0.024
+        ],
+        [
+          0.276,
+          0.97,
+          -0.024
+        ]
+      ],
+      "triangles": [
+        [
+          0,
+          1,
+          7
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          7,
+          1,
+          3
+        ],
+        [
+          3,
+          2,
+          4
+        ],
+        [
+          2,
+          0,
+          4
+        ],
+        [
+          4,
+          7,
+          5
+        ],
+        [
+          3,
+          4,
+          5
+        ],
+        [
+          7,
+          3,
+          5
+        ],
+        [
+          0,
+          7,
+          6
+        ],
+        [
+          4,
+          0,
+          6
+        ],
+        [
+          7,
+          4,
+          6
+        ]
+      ],
+      "faceTags": [
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin"
+      ]
+    },
+    "surf_leaf_r": {
+      "positions": [
+        [
+          -0.276,
+          0.24,
+          -0.024
+        ],
+        [
+          -0.276,
+          0.97,
+          -0.024
+        ],
+        [
+          -0.266,
+          0.265,
+          -0.036
+        ],
+        [
+          -0.266,
+          0.945,
+          -0.036
+        ],
+        [
+          0.266,
+          0.265,
+          -0.036
+        ],
+        [
+          0.266,
+          0.945,
+          -0.036
+        ],
+        [
+          0.276,
+          0.24,
+          -0.024
+        ],
+        [
+          0.276,
+          0.97,
+          -0.024
+        ]
+      ],
+      "triangles": [
+        [
+          0,
+          1,
+          7
+        ],
+        [
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          7,
+          1,
+          3
+        ],
+        [
+          3,
+          2,
+          4
+        ],
+        [
+          2,
+          0,
+          4
+        ],
+        [
+          4,
+          7,
+          5
+        ],
+        [
+          3,
+          4,
+          5
+        ],
+        [
+          7,
+          3,
+          5
+        ],
+        [
+          0,
+          7,
+          6
+        ],
+        [
+          4,
+          0,
+          6
+        ],
+        [
+          7,
+          4,
+          6
+        ]
+      ],
+      "faceTags": [
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin",
+        "skin"
+      ]
+    }
+  },
+  "bodies": [
+    {
+      "id": "Base",
+      "motion": "fixed",
+      "density": 750,
+      "solids": [
+        {
+          "kind": "box",
+          "name": "jamb_left",
+          "size": [
+            0.07,
+            2.2,
+            0.11
+          ],
+          "at": [
+            -0.465,
+            1.1,
+            0.005
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "box",
+          "name": "jamb_right",
+          "size": [
+            0.07,
+            2.2,
+            0.11
+          ],
+          "at": [
+            0.465,
+            1.1,
+            0.005
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "box",
+          "name": "head",
+          "size": [
+            0.82,
+            0.07,
+            0.11
+          ],
+          "at": [
+            0,
+            2.165,
+            0.005
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        }
+      ]
+    },
+    {
+      "id": "door_hinge",
+      "motion": "dynamic",
+      "density": 650,
+      "solids": [
+        {
+          "kind": "box",
+          "name": "leaf_stile0",
+          "size": [
+            0.09,
+            2.116,
+            0.044
+          ],
+          "at": [
+            -0.355,
+            1.068,
+            -0.028
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "box",
+          "name": "leaf_stile1",
+          "size": [
+            0.09,
+            2.116,
+            0.044
+          ],
+          "at": [
+            0.355,
+            1.068,
+            -0.028
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "box",
+          "name": "leaf_rail_bottom",
+          "size": [
+            0.67,
+            0.25,
+            0.044
+          ],
+          "at": [
+            0,
+            0.145,
+            -0.028
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "box",
+          "name": "leaf_rail_top",
+          "size": [
+            0.67,
+            0.11,
+            0.044
+          ],
+          "at": [
+            0,
+            2.081,
+            -0.028
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "box",
+          "name": "leaf_rail_mid",
+          "size": [
+            0.67,
+            0.11,
+            0.044
+          ],
+          "at": [
+            0,
+            1.065,
+            -0.028
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "box",
+          "name": "leaf_kick_plate",
+          "size": [
+            0.676,
+            0.2,
+            0.044
+          ],
+          "at": [
+            0,
+            0.11,
+            -0.028
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "panel",
+          "name": "leaf_leaf",
+          "surface": "surf_leaf_l",
+          "tag": "skin",
+          "thickness": 0.0003,
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        },
+        {
+          "kind": "box",
+          "name": "leaf_lintel",
+          "size": [
+            0.676,
+            0.22,
+            0.044
+          ],
+          "at": [
+            0,
+            2.11,
+            -0.028
+          ],
+          "color": "#3a2a1c",
+          "roughness": 0.45,
+          "metalness": 0
+        }
+      ],
+      "joint": {
+        "parent": "Base",
+        "kind": "revolute",
+        "anchor": {
+          "worldPivot": [
+            -0.41,
+            0,
+            -0.06
+          ],
+          "worldAxis": [
+            0,
+            1,
+            0
+          ]
+        },
+        "damping": 0.35,
+        "rangeDeg": [
+          0,
+          90
+        ]
+      }
+    }
+  ],
+  "extras": {
+    "converter": "sand3d_to_khr3@1.0.0",
+    "sourceUnits": "mm",
+    "tracedVerbs": {
+      "facets": 1,
+      "box": 10,
+      "at": 10,
+      "material": 11,
+      "hull": 2,
+      "group": 2,
+      "bbox": 1,
+      "joint": 1,
+      "assembly": 1
+    },
+    "pieceMeta": {
+      "scene_extras": {
+        "c12": {
+          "piece": "door_1000x2200",
+          "skin": "ct_bay_rowhouse",
+          "roughOpeningMm": [
+            1000,
+            2200
+          ],
+          "clearMm": [
+            820,
+            2130
+          ],
+          "sectionMm": [
+            70,
+            110
+          ],
+          "fits": "any skin's wall_doorway_3x3",
+          "details": [
+            "raised kick plate"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "name": "c12_rambler_door_1000x2000",
+  "bodies": [
+    {
+      "id": "Base",
+      "motion": "fixed",
+      "density": 750,
+      "solids": [
+        {
+          "kind": "box",
+          "name": "jamb_left",
+          "size": [
+            0.06,
+            2,
+            0.12
+          ],
+          "at": [
+            -0.47,
+            1,
+            0
+          ],
+          "color": "#b9c2c6",
+          "roughness": 0.4,
+          "metalness": 1
+        },
+        {
+          "kind": "box",
+          "name": "jamb_right",
+          "size": [
+            0.06,
+            2,
+            0.12
+          ],
+          "at": [
+            0.47,
+            1,
+            0
+          ],
+          "color": "#b9c2c6",
+          "roughness": 0.4,
+          "metalness": 1
+        },
+        {
+          "kind": "box",
+          "name": "head",
+          "size": [
+            0.82,
+            0.06,
+            0.12
+          ],
+          "at": [
+            0,
+            1.97,
+            0
+          ],
+          "color": "#b9c2c6",
+          "roughness": 0.4,
+          "metalness": 1
+        }
+      ]
+    },
+    {
+      "id": "door_hinge",
+      "motion": "dynamic",
+      "density": 650,
+      "solids": [
+        {
+          "kind": "box",
+          "name": "leaf_stile0",
+          "size": [
+            0.04,
+            1.86,
+            0.024
+          ],
+          "at": [
+            -0.354,
+            0.93,
+            -0.008
+          ],
+          "color": "#2f6f7f",
+          "roughness": 0.4,
+          "metalness": 0.35
+        },
+        {
+          "kind": "box",
+          "name": "leaf_stile1",
+          "size": [
+            0.04,
+            1.86,
+            0.024
+          ],
+          "at": [
+            0.354,
+            0.93,
+            -0.008
+          ],
+          "color": "#2f6f7f",
+          "roughness": 0.4,
+          "metalness": 0.35
+        },
+        {
+          "kind": "box",
+          "name": "leaf_rail_bottom",
+          "size": [
+            0.668,
+            0.24,
+            0.024
+          ],
+          "at": [
+            0,
+            0.12,
+            -0.008
+          ],
+          "color": "#2f6f7f",
+          "roughness": 0.4,
+          "metalness": 0.35
+        },
+        {
+          "kind": "box",
+          "name": "leaf_rail_top",
+          "size": [
+            0.668,
+            0.12,
+            0.024
+          ],
+          "at": [
+            0,
+            1.82,
+            -0.008
+          ],
+          "color": "#2f6f7f",
+          "roughness": 0.4,
+          "metalness": 0.35
+        },
+        {
+          "kind": "box",
+          "name": "leaf_glass",
+          "size": [
+            0.668,
+            0.72,
+            0.012
+          ],
+          "at": [
+            0,
+            1.16,
+            -0.008
+          ],
+          "color": "#bfe6f2",
+          "roughness": 0.08,
+          "metalness": 0,
+          "opacity": 0.3
+        },
+        {
+          "kind": "box",
+          "name": "leaf_handle_out",
+          "size": [
+            0.04,
+            0.16,
+            0.04
+          ],
+          "at": [
+            0.22,
+            1.04,
+            0.004
+          ],
+          "color": "#b9c2c6",
+          "roughness": 0.4,
+          "metalness": 1
+        },
+        {
+          "kind": "box",
+          "name": "leaf_handle_in",
+          "size": [
+            0.04,
+            0.16,
+            0.04
+          ],
+          "at": [
+            0.22,
+            1.04,
+            -0.06
+          ],
+          "color": "#b9c2c6",
+          "roughness": 0.4,
+          "metalness": 1
+        }
+      ],
+      "joint": {
+        "parent": "Base",
+        "kind": "revolute",
+        "anchor": {
+          "worldPivot": [
+            -0.41,
+            0,
+            -0.06
+          ],
+          "worldAxis": [
+            0,
+            1,
+            0
+          ]
+        },
+        "damping": 0.35,
+        "rangeDeg": [
+          0,
+          90
+        ]
+      }
+    }
+  ],
+  "extras": {
+    "converter": "sand3d_to_khr3@1.0.0",
+    "sourceUnits": "mm",
+    "tracedVerbs": {
+      "facets": 1,
+      "box": 9,
+      "at": 9,
+      "material": 9,
+      "group": 2,
+      "bbox": 1,
+      "joint": 1,
+      "assembly": 1
+    },
+    "pieceMeta": {
+      "scene_extras": {
+        "c12": {
+          "piece": "door_1000x2000",
+          "skin": "rambler",
+          "roughOpeningMm": [
+            1000,
+            2000
+          ],
+          "clearMm": [
+            820,
+            2000
+          ],
+          "sectionMm": [
+            60,
+            120
+          ],
+          "fits": "any skin's wall_doorway_3x3",
+          "details": [
+            "a kick plate"
+          ]
+        }
+      }
+    }
+  }
+}

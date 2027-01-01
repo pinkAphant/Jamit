@@ -1,0 +1,119 @@
+{
+  "adapter": "kolmo-adapter",
+  "rows": [
+    {
+      "name": "adapter-door-python",
+      "group": "c22115d4762fab57a289af82c04e5e530597046151572796a73b81ad0ca94f46",
+      "tokens": 1957,
+      "compiled": true,
+      "limit": 4096,
+      "geometry": {
+        "size_mm": [
+          1000.0,
+          2220.0,
+          110.0
+        ],
+        "floor_mm": -0.0,
+        "joints": {
+          "door_hinge": {
+            "parent": "Base",
+            "kind": "revolute",
+            "anchor": {
+              "worldPivot": [
+                -0.41,
+                0,
+                -0.06
+              ],
+              "worldAxis": [
+                0,
+                1,
+                0
+              ]
+            },
+            "damping": 0.35,
+            "rangeDeg": [
+              0,
+              90
+            ]
+          }
+        },
+        "triangles": 144
+      },
+      "joints_equal": false,
+      "size_within_1pct": false
+    },
+    {
+      "name": "adapter-door-vision_python",
+      "group": "c22115d4762fab57a289af82c04e5e530597046151572796a73b81ad0ca94f46",
+      "tokens": 1203,
+      "compiled": true,
+      "limit": 4096,
+      "geometry": {
+        "size_mm": [
+          1000.0,
+          2000.0,
+          140.0
+        ],
+        "floor_mm": -0.0,
+        "joints": {
+          "door_hinge": {
+            "parent": "Base",
+            "kind": "revolute",
+            "anchor": {
+              "worldPivot": [
+                -0.41,
+                0,
+                -0.06
+              ],
+              "worldAxis": [
+                0,
+                1,
+                0
+              ]
+            },
+            "damping": 0.35,
+            "rangeDeg": [
+              0,
+              90
+            ]
+          }
+        },
+        "triangles": 120
+      },
+      "joints_equal": false,
+      "size_within_1pct": false
+    }
+  ],
+  "reference": {
+    "size_mm": [
+      1000.0,
+      2200.0,
+      150.0
+    ],
+    "floor_mm": -0.0,
+    "joints": {
+      "door_hinge": {
+        "parent": "Base",
+        "kind": "revolute",
+        "anchor": {
+          "worldPivot": [
+            -0.44,
+            0,
+            -0.06
+          ],
+          "worldAxis": [
+            0,
+            1,
+            0
+          ]
+        },
+        "damping": 0.35,
+        "rangeDeg": [
+          0,
+          90
+        ]
+      }
+    },
+    "triangles": 180
+  }
+}
