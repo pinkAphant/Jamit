@@ -1,0 +1,15 @@
+{
+  "gpu": "NVIDIA GeForce RTX 4070 SUPER",
+  "gallery": 5779,
+  "train": 5207,
+  "heldout": 572,
+  "initial": {
+    "top1": 145,
+    "top5": 185
+  },
+  "epochs": 12,
+  "final": {
+    "top1": 453,
+    "top5": 540
+  }
+}

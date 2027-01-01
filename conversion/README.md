@@ -34,3 +34,18 @@ Use Python with NumPy and Pillow for bounds.py. For parallel Blender runs use wo
 Jamit uses the catalog automatically when present. Set JAMIT_DATA to use a specific JSONL library. Run run_gradio.ps1 in the local Windows layout. The optional vision model and retrieval weights live under AI. The training and python_data directories preserve the scripts used from AI/kolmo-lab and AI/khr3-conversion respectively. Run copies from those locations with the local inputs. The earlier two failures described in python_data were fixed by the notch repair in validate.mjs.
 
 This validates file structure and geometry presence. Visual similarity, gameplay, collision accuracy and joint dynamics need separate review. Sand3D follower linkage is preserved as metadata and requires consumer support.
+
+## Render audit and cross-view retrieval
+
+After building the catalog, run the following in order from Jamit. Use Python with Pillow and NumPy except for the CUDA training command. The final command uses the local khr3 Python trainer with vision_python support.
+
+    python conversion/audit.py
+    python conversion/filter.py
+    ../CubicWave/.venv-train-cu128/Scripts/python conversion/pilot.py
+    python conversion/pack_views.py
+
+The audit rasterizes two synthetic views per GLB, measures visible triangle bounds and counts triangles. The filter rejects ground offsets over 1 mm, dimensions below 0.1 mm, low-contrast views, over 1% degenerate triangles, marked approximations and mesh-only files. Wishlist checks use the ordered axes, 1% or 1 mm dimensional tolerance (whichever is larger), the order's triangle budget and joint names. These conservative checks can exclude intentionally offset or wall-mounted objects. They do not check internal gaps, door clearance, joint motion or collision quality. A shape fingerprint hashes the sorted triangle vertex multiset after translation and rounding to 0.01 mm. It ignores color and winding. Similar shapes with different tessellation may remain.
+
+Read exports/catalog/review.jsonl for per-ID flags and audit.jsonl for measurements. Flags overlap. The first passing ID per fingerprint supplies two image prompts and one name prompt for clean/clean-kaggle.zip. The split is by shape. Training code skips examples exceeding its token limit. The notebook requires a GPU, Internet and access to the chosen base model.
+
+The local pilot learns a 128-dimensional embedding on paired views. It evaluates the second view of held-out shapes against a gallery containing the first view of every shape, including those held out. Jamit loads clean/retrieval.pt, pairs.npy and selected.jsonl together for image lookup. Keep the three files from the same run. Real photographs and unseen objects require separate evaluation. The retrieval model returns existing geometry and supports text color edits.

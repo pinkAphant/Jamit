@@ -1,0 +1,16 @@
+{
+  "assets": 11576,
+  "files": 11576,
+  "selected": 5779,
+  "valid": 572,
+  "flags": {
+    "dimensions": 2976,
+    "budget": 1611,
+    "floor": 829,
+    "mesh_only": 1103,
+    "approximate": 87,
+    "joints": 15,
+    "degenerate": 9,
+    "duplicate": 928
+  }
+}

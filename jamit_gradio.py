@@ -44,15 +44,20 @@ def export(source):
     return str(model),str(model),str(script)
 
 def make(prompt,image,variant=1):
-    desc=caption(image) if image else ''
+    from kolmo_match import CLEAN,cad_match
+    visual=image and (CLEAN/'retrieval.pt').exists()
+    desc=caption(image) if image and not visual else ''
     colors={'red':'#cb4335','blue':'#226ee5','yellow':'#efbc28','green':'#218760','black':'#242328','white':'#eeeeeb'}
-    query=set(tokens(prompt))-set('a an the of with make please me build create show in for this'.split())-colors.keys()
-    if not query:query=set(tokens(desc))
-    if not query:raise ValueError('Describe an object or add a photo')
-    g=grams(query)
-    rows,w=library()
-    best=sorted(rows,key=lambda r:features(query,g,r[1],r[2])@w,reverse=True)
-    row=best[int(variant)-1][0]
+    if visual:
+        row=cad_match(image,variant)
+    else:
+        query=set(tokens(prompt))-set('a an the of with make please me build create show in for this'.split())-colors.keys()
+        if not query:query=set(tokens(desc))
+        if not query:raise ValueError('Describe an object or add a photo')
+        g=grams(query)
+        rows,w=library()
+        best=sorted(rows,key=lambda r:features(query,g,r[1],r[2])@w,reverse=True)
+        row=best[int(variant)-1][0]
     if 'document' in row:
         doc=copy.deepcopy(row['document'])
     else:
@@ -65,7 +70,7 @@ def make(prompt,image,variant=1):
                 if s.get('color'):s['color']=color
     import pprint
     code='cad = '+pprint.pformat(doc,width=100,sort_dicts=False)
-    return (*export(code),code,('Vision · '+desc+'  \n' if desc else '')+'Catalog match · '+row['id']+' · '+str(len(doc['bodies']))+' bodies')
+    return (*export(code),code,('Vision · '+desc+'  \n' if desc else '')+('Rendered-view match · ' if visual else 'Catalog match · ')+row['id']+' · '+str(len(doc['bodies']))+' bodies')
 
 def app():
     import gradio as gr
@@ -92,7 +97,7 @@ def app():
         with gr.Tab('CubicWave Python'):
             with gr.Row():
                 with gr.Column(scale=2):
-                    image=gr.Image(type='filepath',label='Reference photo',height=220,sources=['upload','clipboard'])
+                    image=gr.Image(type='filepath',label='Reference image (selects shape, text sets color)',height=220,sources=['upload','clipboard'])
                     prompt=gr.Textbox(label='Object or color edit',placeholder='Blue bar stool')
                     variant=gr.Slider(1,5,step=1,value=1,label='Catalog match')
                     go=gr.Button('Build from library',variant='primary')
