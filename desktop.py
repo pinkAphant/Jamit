@@ -7,7 +7,7 @@ import sys
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeySequence, QSurfaceFormat
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QFileDialog,
+    QApplication, QDialog, QFileDialog,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QGraphicsDropShadowEffect, QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout,
 )
@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
 from app import build
 from cad_build import build_source
 from desktop_scene import Scene
-from fireworks_api import DEFAULT_MODEL, generate
 from local_model import LocalModel
 from viewport import Viewport
 
@@ -89,20 +88,6 @@ class Jamit(QMainWindow):
             QPushButton:hover { background: #5633c5; }
             QPushButton:disabled { background: #a69acb; }
         """)
-        self.backend = QComboBox(self.viewer)
-        self.backend.addItem('Local', 'local')
-        self.backend.addItem('Fireworks', 'fireworks')
-        self.backend.setAccessibleName('Generate with')
-        self.backend.currentIndexChanged.connect(self.backend_changed)
-        self.backend.setStyleSheet("""
-            QComboBox { background: white; color: #252335; padding: 0 12px;
-                        border: 1px solid #ded9eb; border-radius: 22px; }
-        """)
-        self.fireworks_model = QLineEdit(self.viewer)
-        self.fireworks_model.setText(DEFAULT_MODEL)
-        self.fireworks_model.setAccessibleName('Fireworks model')
-        self.fireworks_model.setPlaceholderText('Fireworks model ID')
-        self.fireworks_model.hide()
         font_id = QFontDatabase.addApplicationFont(str(Path(__file__).with_name('fonts') / 'DM-Sans.ttf'))
         families = QFontDatabase.applicationFontFamilies(font_id)
         self.prompt.setFont(QFont(families[0] if families else self.font().family(), 17))
@@ -142,20 +127,12 @@ class Jamit(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.place_controls()
-
-    def place_controls(self):
         width = min(760, self.viewer.width() - 48)
         left = (self.viewer.width() - width) // 2
         top = self.viewer.height() - 94
-        self.backend.setGeometry(left, top - 66, 132, 44)
-        if self.hosted():
-            self.fireworks_model.setGeometry(left + 140, top - 66, width - 140, 44)
-            self.message.setGeometry(left, top - 122, width, 48)
-        else:
-            self.message.setGeometry(left + 140, top - 66, width - 140, 44)
         self.prompt.setGeometry(left, top, width - 132, 58)
         self.generate.setGeometry(left + width - 120, top, 120, 58)
+        self.message.setGeometry(left, top - 66, width, 56)
 
     def notify(self, text):
         self.message.setText(text if len(text) <= 145 else text[:142] + '…')
@@ -189,26 +166,10 @@ class Jamit(QMainWindow):
         job.signals.done.connect(done, Qt.ConnectionType.QueuedConnection)
         self.pool.start(job)
 
-    def hosted(self):
-        return self.backend.currentData() == 'fireworks'
-
-    def backend_changed(self):
-        hosted = self.hosted()
-        self.fireworks_model.setVisible(hosted)
-        self.prompt.setPlaceholderText(
-            'Describe an object · Fireworks (paid)' if hosted else 'Describe an object to make offline'
-        )
-        self.notify('Fireworks · paid · 16000 tokens' if hosted else self.model.label)
-        self.place_controls()
-
     def submit(self, prompt=None):
         prompt = prompt if isinstance(prompt, str) else self.prompt.text().strip()
         if prompt:
-            if self.hosted():
-                model = self.fireworks_model.text().strip() or DEFAULT_MODEL
-                self.start_build(partial(generate, prompt, model), generating=True)
-            else:
-                self.start_build(partial(build, prompt, self.model), generating=True)
+            self.start_build(partial(build, prompt, self.model), generating=True)
 
     def compile_source(self):
         source = self.editor.toPlainText()
@@ -224,12 +185,7 @@ class Jamit(QMainWindow):
         self.prompt.setReadOnly(True)
         self.compile.setEnabled(False)
         self.generate.setEnabled(False)
-        self.backend.setEnabled(False)
-        self.fireworks_model.setReadOnly(True)
-        if generating:
-            self.notify('Generating with Fireworks…' if self.hosted() else f'Generating locally… {self.model.label}')
-        else:
-            self.notify('Building Python…')
+        self.notify(f'Generating locally… {self.model.label}' if generating else 'Building Python…')
         self.work.setWindowTitle('Building…')
         self.run_job(lambda: Scene(call()), self.build_ready)
 
@@ -238,8 +194,6 @@ class Jamit(QMainWindow):
         self.prompt.setReadOnly(False)
         self.compile.setEnabled(True)
         self.generate.setEnabled(True)
-        self.backend.setEnabled(True)
-        self.fireworks_model.setReadOnly(False)
         self.work.setWindowTitle('Python & CAD')
         changed = self.preserve_draft or self.editor.toPlainText() != self.submitted_editor
         if error:
@@ -258,8 +212,7 @@ class Jamit(QMainWindow):
         assembly = meta['assembly']
         self.report.setPlainText(json.dumps(assembly, indent=2))
         self.joints.setEnabled(any(item.scene.joints for item in self.viewer.creations))
-        ready = 'Fireworks · paid · 16000 tokens' if self.hosted() else self.model.label
-        status = 'Draft preserved · Load returned Python in Tools → Python & CAD' if changed else ready
+        status = 'Draft preserved · Load returned Python in Tools → Python & CAD' if changed else self.model.label
         if any(item['kind'] in ('penetration', 'sampled_penetration') for item in assembly['findings']):
             status += ' · Overlapping parts: check Assembly'
         elif not assembly['complete']:

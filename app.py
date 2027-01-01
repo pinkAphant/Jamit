@@ -1,4 +1,4 @@
-"""Local generation and the desktop application entry point."""
+"""Offline generation and the desktop application entry point."""
 from cad_build import build_source
 from cad_source import SourceError, unwrap
 from local_model import BASE_MODEL, BASE_REVISION
