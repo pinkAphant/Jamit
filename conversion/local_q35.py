@@ -28,6 +28,9 @@ env=dict(os.environ,PYTHONUTF8='1',PYTHONUNBUFFERED='1',MAX_LENGTH='2048',
          HF_HOME=str(home.parent/'AI/caches/huggingface'),HF_HUB_OFFLINE='0',
          BASE_MODEL='Qwen/Qwen3.5-2B',BASE_REVISION='15852e8c16360a2fea060d615a32b45270f8a8fc')
 env.pop('PYTHONPATH',None)
+env.setdefault('TRITON_HOME', str(work))
+env.setdefault('TRITON_CACHE_DIR', str(work/'triton-cache'))
+env.setdefault('TORCHINDUCTOR_CACHE_DIR', str(work/'inductor-cache'))
 smoke = [home/'conversion/smoke_local_q35.py']
 train = [home/'conversion/still_q35.py','--data',root/'clean','--steps',str(args.steps)]
 if args.check:
