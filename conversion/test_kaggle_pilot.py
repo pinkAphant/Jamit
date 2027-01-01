@@ -27,6 +27,21 @@ class ResumeTests(unittest.TestCase):
                 pilot.run(retry=True)
             cli.assert_called_once_with('kernels','status',pilot.KERNEL)
 
+    def test_failed_run_requests_default_gpu_and_preserves_upload(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(pilot, 'JOB', Path(folder)), \
+                patch.object(pilot,'cli') as cli, \
+                patch.dict(pilot.os.environ, KAGGLE_CONFIG_DIR=folder):
+            (Path(folder)/'credentials.json').write_text('{"username":"pifreak"}')
+            (Path(folder)/'uploaded').touch()
+            (Path(folder)/'submitted').write_text('Kernel version 1 successfully pushed.')
+            cli.side_effect = ['KernelWorkerStatus.ERROR','name,total_bytes\ncatalog.bin,52970745',
+                               'Kernel version 2 successfully pushed.',SystemExit('offline')]
+            with self.assertRaisesRegex(SystemExit,'offline'):
+                pilot.run(retry=True)
+            self.assertEqual(cli.call_args_list[2].args,
+                             ('kernels','push','-p',pilot.CODE,'--timeout','7200'))
+            self.assertIn('version 2', (Path(folder)/'submitted').read_text())
+
     def test_uploaded_dataset_submits_only_once(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(pilot, 'JOB', Path(folder)), \
                 patch.object(pilot, 'cli') as cli, patch.object(pilot, 'os') as os_mock:

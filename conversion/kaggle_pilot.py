@@ -41,10 +41,33 @@ def stage():
     if {p.name for p in DATA.iterdir()} != {'catalog.bin','dataset-metadata.json'}:
         raise ValueError('Unexpected file in private upload directory')
     book['cells'][0]['source'] = ['# Kolmo Image CAD private pilot (32 optimizer steps)']
+    book['metadata']['accelerator'] = 'GPU'
+    book['metadata']['kaggle'] = dict(isGpuEnabled=True, isInternetEnabled=True,
+                                      language='python', sourceType='notebook')
+    # Run before pip. A failed allocation must be distinguishable from a broken torch build.
+    probe = """import os, shutil, subprocess
+import torch
+smi = shutil.which('nvidia-smi')
+gpu = subprocess.run([smi, '-L'], capture_output=True, text=True) if smi else None
+print('nvidia-smi:', (gpu.stdout or gpu.stderr) if gpu else 'not installed', flush=True)
+print('CUDA_VISIBLE_DEVICES:', os.environ.get('CUDA_VISIBLE_DEVICES', '<unset>'),
+      'torch:', torch.__version__, 'CUDA build:', torch.version.cuda,
+      'device count:', torch.cuda.device_count(), flush=True)
+if not torch.cuda.is_available():
+    if gpu and 'GPU 0:' in gpu.stdout:
+        if not torch.version.cuda:
+            raise RuntimeError('GPU visible but the installed torch build is CPU-only')
+        torch.cuda.init()
+    raise RuntimeError('CUDA unavailable at notebook startup. Check Kaggle accelerator settings and GPU quota.')
+print('CUDA tensor check:', torch.ones(1,device='cuda').item(), torch.cuda.get_device_name(), flush=True)
+"""
+    compile(probe,'gpu-check','exec')
+    book['cells'].insert(1,dict(cell_type='code',metadata={},outputs=[],execution_count=None,
+                                source=probe.splitlines(True)))
     book['cells'][-1]['source'] = (f"""import hashlib, json, os, runpy, sys, zipfile
 from pathlib import Path
 import torch
-assert torch.cuda.is_available(), 'GPU required'
+assert torch.cuda.is_available(), 'CUDA lost after package installation'
 print(torch.cuda.get_device_name())
 archive, = Path('/kaggle/input').rglob('catalog.bin')
 assert hashlib.sha256(archive.read_bytes()).hexdigest() == '{SHA}'
@@ -110,6 +133,11 @@ def save_log():
         raise SystemExit('Execution log is still empty. Retry --logs in a minute.')
     path = JOB / ('pilot-v'+(version or 'latest')+'.log')
     path.write_text(log, encoding='utf8')
+    try:
+        events = json.loads(log)
+        log = ''.join(event['data'] for event in events)
+    except (ValueError, KeyError, TypeError):
+        pass
     print('Saved',path,flush=True)
     print('\n'.join(log.splitlines()[-45:])[-5000:])
 
@@ -131,8 +159,8 @@ def run(retry=False):
         created.touch()
     if retry or not pushed.exists():
         wait_for_input()
-        print('Submitting private GPU pilot...',flush=True)
-        result = cli('kernels','push','-p',CODE,'--accelerator','NvidiaTeslaT4','--timeout','7200')
+        print('Requesting the default Kaggle GPU for the private pilot...',flush=True)
+        result = cli('kernels','push','-p',CODE,'--timeout','7200')
         print(result,flush=True)
         if 'successfully pushed' not in result.lower():
             raise SystemExit('Unexpected Kaggle push response. Check the notebook before retrying.')
