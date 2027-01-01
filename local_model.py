@@ -92,19 +92,25 @@ def verify_adapter(folder):
 
 def load():
     import torch
-    import transformers as tf
     from huggingface_hub import snapshot_download
-    from peft import PeftModel
 
     if not torch.backends.mps.is_available():
         raise RuntimeError('Local generation requires Apple MPS. Check the PyTorch setup in README.')
     weights = snapshot_download(BASE_MODEL, revision=BASE_REVISION)
     adapter = snapshot_download(ADAPTER, revision=ADAPTER_REVISION)
+    return load_weights(weights, adapter, 'mps')
+
+
+def load_weights(weights, adapter, device):
+    import torch
+    import transformers as tf
+    from peft import PeftModel
+
     verify_adapter(adapter)
     tokenizer = tf.AutoTokenizer.from_pretrained(weights)
     cls = tf.Qwen3_5ForConditionalGeneration
-    model = cls.from_pretrained(weights, dtype=torch.bfloat16, attn_implementation='sdpa', use_kernels=False).to('mps')
-    model = PeftModel.from_pretrained(model, adapter).to('mps')
+    model = cls.from_pretrained(weights, dtype=torch.bfloat16, attn_implementation='sdpa', use_kernels=False).to(device)
+    model = PeftModel.from_pretrained(model, str(adapter)).to(device)
     return tokenizer, model.eval()
 
 
@@ -113,7 +119,7 @@ def infer(tokenizer, model, prompt):
 
     messages = c12_messages(prompt)
     inputs = tokenizer.apply_chat_template(messages, tokenize=True, return_dict=True, return_tensors='pt',
-                                           enable_thinking=False, add_generation_prompt=True).to('mps')
+                                           enable_thinking=False, add_generation_prompt=True).to(model.device)
     with torch.inference_mode():
         output = model.generate(**inputs, max_new_tokens=MAX_TOKENS, do_sample=False)
     tokens = output[0, inputs['input_ids'].shape[1]:].tolist()
