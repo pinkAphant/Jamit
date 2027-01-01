@@ -26,7 +26,7 @@ run=work/datetime.now().strftime('%Y%m%d-%H%M%S')
 run.mkdir()
 print('Pilot output:',run,flush=True)
 with (run/'training.log').open('w',encoding='utf8') as log:
-    for args in [[home/'conversion/smoke_local_q35.py'], [trainer,'--data',root/'clean','--steps','32']]:
+    for args in [[home/'conversion/smoke_local_q35.py'], [home/'conversion/still_q35.py','--data',root/'clean','--steps','32']]:
         with subprocess.Popen([python,*args],cwd=run,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
                               encoding='utf8',errors='replace') as process:
             for line in process.stdout:
