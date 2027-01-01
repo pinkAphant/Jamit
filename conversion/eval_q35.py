@@ -50,11 +50,20 @@ def main():
     parser.add_argument('run', type=Path)
     parser.add_argument('--references-only', action='store_true')
     parser.add_argument('--wait-pid', type=int)
+    parser.add_argument('--door-only',action='store_true')
+    parser.add_argument('--adapter-only',action='store_true')
+    parser.add_argument('--limit',type=int,default=2048)
     args = parser.parse_args()
+    if args.limit < 1:
+        parser.error('Expected a positive token budget')
     out = args.run / ('references' if args.references_only else 'paired-eval')
+    if not args.references_only and (args.door_only or args.adapter_only or args.limit != 2048):
+        subset = 'door' if args.door_only else 'both'
+        variants = 'adapter' if args.adapter_only else 'paired'
+        out = args.run / f'eval-{subset}-{variants}-{args.limit}'
     out.mkdir(exist_ok=True)
     refs = {}
-    pairs = list(cases())
+    pairs = [item for item in cases() if not args.door_only or item[0]=='door']
     for label, row, photo in pairs:
         refs[label] = measure(row['target'], out / (label+'-reference.glb'))
         print(label, row['prompt'], refs[label]['size_mm'], flush=True)
@@ -83,7 +92,8 @@ def main():
     from still_q35 import load, trainer
     proc, model, _ = load(torch.bfloat16, {'': 0})
     results = []
-    for variant in ('base', 'adapter'):
+    variants = ('adapter',) if args.adapter_only else ('base','adapter')
+    for variant in variants:
         if variant == 'adapter':
             model = PeftModel.from_pretrained(model, str(adapter))
         model.eval()
@@ -93,11 +103,11 @@ def main():
                 messages = trainer['messages'](DATA, row)
                 inputs = trainer['apply_chat'](proc, messages, True).to('cuda')
                 with torch.inference_mode():
-                    seq = model.generate(**inputs, max_new_tokens=2048, do_sample=False)
+                    seq = model.generate(**inputs, max_new_tokens=args.limit, do_sample=False)
                 tokens = seq[0, inputs['input_ids'].shape[1]:]
                 source = proc.tokenizer.decode(tokens, skip_special_tokens=True)
                 (out / (name+'.txt')).write_text(source, encoding='utf8')
-                record = dict(name=name, group=row['group'], tokens=len(tokens), compiled=False)
+                record = dict(name=name, group=row['group'], tokens=len(tokens), compiled=False, limit=args.limit)
                 try:
                     got = measure(source, out / (name+'.glb'))
                     ref = refs[label]

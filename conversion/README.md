@@ -96,3 +96,25 @@ Run `conversion/eval_q35.py RUN_DIRECTORY` with the local Qwen environment. Use 
 The evaluation compares greedy base and LoRA generations for two validation assets, a C12 triangular infill and a hinged door, with separate text and image prompts. Each generation has a 2,048-token limit. Jamit parses the generated text as data and compiles accepted documents. Inspect `paired-eval/results.json`, raw text and GLBs together. Reference GLBs are labeled separately. A size match allows 1% or 1 mm per axis, whichever is larger. Joint equality compares declared joint metadata. Neither check proves clearance or hinge motion. This is a two-asset smoke test.
 
 The private Kaggle pilot requests NvidiaTeslaT4 explicitly. The CUDA startup probe still checks whether Kaggle actually provided GPU access.
+
+### 16K door continuation and C12 dataset
+
+Use the pilot environment, built khr3 sibling checkout, cached pinned Qwen3.5-2B model and existing exports/catalog/clean splits. From the Jamit root in PowerShell run the following commands independently.
+
+    python conversion/local_q35.py --c12-data
+    python conversion/local_q35.py --probe-16k
+    python conversion/local_q35.py --doors-from exports/catalog/local-q35/20261231-234943/kolmo-adapter
+
+The first command writes JSON chat pairs, an HF dataset card, split totals and token tables under exports/catalog/c12-parts. The tables measure the original Python and image examples. Compact tasks cover whole documents, fragments and joint recovery. For large assets pass ordered fragment rows from one group to c12_tasks.reconstruct, excluding joint exercises. The builder verifies exact document recovery and keeps validation groups separate.
+
+The probe extends a real image example with synthetic tokens for a single disposable optimizer step. The door run uses only real examples with the original Python targets and photos. It continues adapter weights with fresh AdamW state for one epoch, four independent unpadded examples per update, and refuses overlength rows. It saves adapters every 16 updates and a final kolmo-adapter in a new doors-* directory. The optional --nf4 flag requires bitsandbytes. Long runs use fused CUDA attention and the pilot Qwen architecture. The existing 2K pilot command is unchanged.
+
+From the same environment, compare held-out likelihood and generated geometry independently. Set RUN to the new doors-* directory and use the paths below.
+
+    $env:HF_HOME = 'D:/AI/caches/huggingface'
+    $env:HF_HUB_OFFLINE = '1'
+    $python = 'exports/catalog/local-q35/env/Scripts/python.exe'
+    & $python conversion/door_holdout.py $RUN
+    & $python conversion/eval_q35.py $RUN --adapter-only --door-only --limit 4096
+
+Likelihood uses teacher forcing. The generation check measures one held-out design and writes raw outputs, compilation results, dimensions and joint comparisons. Keep generated data, adapter weights and per-machine logs outside Git.
